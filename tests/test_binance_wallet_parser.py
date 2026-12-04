@@ -59,10 +59,20 @@ async def test_parser_rejects_unassociated_page_and_incomplete_data(tmp_path) ->
         ordinary,
     ) == 0
 
-    incomplete = {"id": "missing-fields", "campaignType": "PRE_ACCESS"}
+    unrelated_preaccess = {"id": "unrelated", "campaignType": "PRE_ACCESS"}
     assert await parser.process_response(
         "https://api.pancakeswap.finance/data",
-        "https://pancakeswap.finance/pre-access",
+        "https://pi.pancakeswap.finance/pre-access",
+        unrelated_preaccess,
+    ) == 0
+
+    incomplete = {
+        "id": "missing-fields", "campaignType": "PRE_ACCESS",
+        "campaignSource": "Binance Wallet",
+    }
+    assert await parser.process_response(
+        "https://api.pancakeswap.finance/data",
+        "https://pi.pancakeswap.finance/pre-access",
         incomplete,
     ) == 1
     assert await database.get_active_campaigns("binance_wallet") == []
