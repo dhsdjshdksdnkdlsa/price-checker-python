@@ -40,6 +40,14 @@ def _safe_math(expression: str) -> float:
     return float(visit(tree))
 
 
+def _market_service(context: ContextTypes.DEFAULT_TYPE) -> MarketService:
+    service = context.application.bot_data.get("market_service")
+    if service is None:
+        service = MarketService()
+        context.application.bot_data["market_service"] = service
+    return service
+
+
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "👋 Price Checker Python is online. Use /myid to see your Telegram ID."
@@ -80,7 +88,7 @@ async def _market_command(update: Update, context: ContextTypes.DEFAULT_TYPE, ki
         await update.effective_message.reply_text("Please provide a valid token symbol.")
         return
 
-    service = context.application.bot_data.setdefault("market_service", MarketService())
+    service = _market_service(context)
     snapshot = (await service.alpha(symbol) if kind == "alpha" else
                 await service.futures(symbol) if kind == "prep" else
                 await service.spot(symbol))
@@ -118,17 +126,14 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         await update.effective_message.reply_text("Enter a valid symbol and positive target price.")
         return
     db = context.application.bot_data["database"]
-    service = AlertService(db)
-    # Direction is inferred from current spot price when available.
-    market = context.application.bot_data.setdefault("market_service", MarketService())
-    snapshot = await market.spot(symbol)
+    snapshot = await _market_service(context).spot(symbol)
     if snapshot is None or snapshot.price is None:
         await update.effective_message.reply_text(
             "⚠️ Cannot create alert: current verified spot price is unavailable."
         )
         return
     direction = "above" if target > snapshot.price else "below"
-    alert_id = await service.create(
+    alert_id = await AlertService(db).create(
         update.effective_chat.id, update.effective_user.id, symbol, target, direction
     )
     await update.effective_message.reply_text(
