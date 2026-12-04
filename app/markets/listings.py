@@ -51,8 +51,27 @@ class MarketListingScanner:
             'weex': ('https://api-spot.weex.com/api/v3/exchangeInfo', {}, ('symbols',)),
         }
         url, params, path = configs[exchange]
-        payload = await http.get_json(url, params=params or None)
-        rows = self._nested(payload, path) if path else payload
+        if exchange == "bybit":
+            rows = []
+            cursor = None
+            while True:
+                page_params = dict(params)
+                if cursor:
+                    page_params["cursor"] = cursor
+                payload = await http.get_json(url, params=page_params)
+                page = self._nested(payload, ("result", "list"))
+                if isinstance(page, list):
+                    rows.extend(page)
+                cursor = self._nested(payload, ("result", "nextPageCursor"))
+                if not cursor or not page:
+                    break
+        else:
+            payload = await http.get_json(url, params=params or None)
+            rows = self._nested(payload, path) if path else payload
+            if exchange == "bingx" and isinstance(payload, dict):
+                data = payload.get("data")
+                if isinstance(data, list):
+                    rows = data
         if exchange == 'kraken' and isinstance(rows, dict):
             rows = list(rows.values())
         if not isinstance(rows, list):
