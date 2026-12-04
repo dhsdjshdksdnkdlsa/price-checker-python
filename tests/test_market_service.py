@@ -52,6 +52,7 @@ async def test_spot_does_not_merge_global_rank_into_exchange_snapshot() -> None:
     service = object.__new__(MarketService)
     exchange = MarketSnapshot(symbol="BTC", price=100, source="Binance")
     service.providers = [FakeProvider(0, exchange)]
+
     async def forbidden_global_lookup(_symbol):
         raise AssertionError("global providers must not enrich exchange snapshots")
     service._global_lookup = forbidden_global_lookup
