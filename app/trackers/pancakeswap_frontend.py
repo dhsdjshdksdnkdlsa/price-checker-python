@@ -22,6 +22,7 @@ class PancakeSwapFrontendMonitor:
         self.database = database
         self.interval_seconds = max(15, interval_seconds)
         self._capture_tasks: set[asyncio.Task] = set()
+        self._baseline_done = False
         self.campaign_parser = BinanceWalletCampaignParser(
             database, tge_lifecycle=tge_lifecycle, market_service=market_service
         )
@@ -66,7 +67,9 @@ class PancakeSwapFrontendMonitor:
                 page_url = response.frame.url
             except Exception:
                 page_url = START_URL
-            await self.campaign_parser.process_response(request_url, page_url, payload)
+            await self.campaign_parser.process_response(
+                request_url, page_url, payload, notify=self._baseline_done
+            )
         except Exception:
             logger.exception("Could not persist PancakeSwap response")
 
@@ -134,6 +137,11 @@ class PancakeSwapFrontendMonitor:
                 )
                 await page.wait_for_timeout(8000)
                 await self._open_pre_access_route(page)
+                await page.wait_for_timeout(8000)
+                if self._capture_tasks:
+                    await asyncio.gather(*self._capture_tasks, return_exceptions=True)
+                self._baseline_done = True
+                logger.info("PancakeSwap frontend baseline completed")
                 while True:
                     await page.wait_for_timeout(self.interval_seconds * 1000)
                     try:
