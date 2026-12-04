@@ -9,6 +9,7 @@ from app.bot.commands import register_handlers
 from app.trackers.manager import TrackerManager
 from app.trackers.binance_announcements import BinanceAnnouncementScanner
 from app.trackers.okx_announcements import OKXAnnouncementScanner
+from app.trackers.pancakeswap_frontend import PancakeSwapFrontendMonitor
 from app.trackers.alpha_airdrop_lifecycle import AlphaAirdropLifecycle
 from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
 from app.trackers.booster_lifecycle import BoosterLifecycle
@@ -45,6 +46,10 @@ async def post_init(application: Application) -> None:
         BscAddressScanner(
             database, settings.bsc_rpc_url, settings.bscscan_api_key
         ).run,
+    )
+    manager.register(
+        "pancakeswap-frontend-network",
+        PancakeSwapFrontendMonitor(database).run,
     )
 
     airdrop_lifecycle = AlphaAirdropLifecycle(database, application.bot)
