@@ -34,9 +34,7 @@ def _int(value: str | None) -> int | None:
 
 
 def _reward_group(block: str, task_names: list[str]) -> RewardGroup:
-    pool_text = _field(
-        block, ("Reward Pool", "Pool"), r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}"
-    )
+    pool_text = _field(block, ("Reward Pool", "Pool"), r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}")
     reward_text = _field(
         block,
         ("Reward Per Winner", "Reward Per Slot", "Reward"),
@@ -50,9 +48,7 @@ def _reward_group(block: str, task_names: list[str]) -> RewardGroup:
     if pool is None and reward_text and denominator:
         per_winner = _amount(reward_text)
         pool = per_winner * denominator if per_winner is not None else None
-    currency_match = re.search(
-        r"\b(USDC|USDT|BNB|BTC|ETH)\b", pool_text or reward_text or "", re.I
-    )
+    currency_match = re.search(r"\b(USDC|USDT|BNB|BTC|ETH)\b", pool_text or reward_text or "", re.I)
     currency = currency_match.group(1).upper() if currency_match else "USDC"
     tier_label = _field(block, ("Tier", "Level"), r"[^\n|]{1,40}")
     eligibility = _field(block, ("Eligibility", "Eligible"), r"[^\n|]{1,100}")

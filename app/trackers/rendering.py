@@ -1,5 +1,4 @@
 import html
-import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -286,14 +285,14 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
             heading = "🎲 LUCKY DRAW"
             count_line = (
                 f"👥 Winners: {group.winner_count} random users"
-                if group.winner_count is not None else "👥 Winners: TBA"
+                if group.winner_count is not None
+                else "👥 Winners: TBA"
             )
             formula = "Allocation ÷ winners = reward per winner"
         else:
             heading = "🏆 BOOSTER REWARD"
             count_line = (
-                f"🎟️ Total Quota: {group.slots}"
-                if group.slots is not None else "🎟️ Total Quota: TBA"
+                f"🎟️ Total Quota: {group.slots}" if group.slots is not None else "🎟️ Total Quota: TBA"
             )
             formula = "Allocation ÷ quota = reward per slot"
 
@@ -313,7 +312,7 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
             and group.reward_currency.upper() == "USDC"
             and campaign.usdc_usd is not None
         ):
-            reward_text += f" (~$" + f"{_fmt(per_winner * campaign.usdc_usd, 2)})"
+            reward_text += " (~$" + f"{_fmt(per_winner * campaign.usdc_usd, 2)})"
 
         lines += ["", heading, "", count_line, reward_text]
         if group.eligibility:
