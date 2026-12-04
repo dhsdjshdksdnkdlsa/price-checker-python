@@ -2,10 +2,15 @@ from app.markets.models import MarketSnapshot
 from app.services.formatting import change, money
 
 
-def render_market(snapshot: MarketSnapshot, quantity: float | None = None) -> str:
-    rank = f"Rank #{snapshot.rank}" if snapshot.rank else "Global rank: N/A"
+def render_market(
+    snapshot: MarketSnapshot, quantity: float | None = None, include_rank: bool = False
+) -> str:
+    heading = f"🪙 {snapshot.symbol} / USDT"
+    if include_rank:
+        rank = f"Rank #{snapshot.rank}" if snapshot.rank else "Rank N/A"
+        heading = f"{heading}  {rank}"
     lines = [
-        f"🪙 {snapshot.symbol} / USDT  {rank}",
+        heading,
         "",
         f"💵 1 {snapshot.symbol} : {money(snapshot.price)}",
     ]
