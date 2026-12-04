@@ -1,66 +1,80 @@
 # Price Checker Python
 
-A completely independent Telegram price-checking and campaign-monitoring bot built with Python 3.12.
+Independent Telegram market-data and campaign-monitoring bot built for Python 3.12.
 
-> This repository is separate from the existing Java Paper plugin and any previous bot project. No old source files are reused.
+This repository is separate from the existing Java Paper plugin and previous bot files. Those projects are not modified.
 
-## Project status
+## Current implementation
 
-The repository foundation is being built first. Market integrations and campaign trackers will be implemented and tested in stages. A module is not considered live until its data source, parsing, persistence, notifications, and recovery behavior have been tested.
+- Telegram commands: /coin, /alpha, /prep, /alert, /airdrop, /TGE, /booster, /myid, and admin-only /setwelcome.
+- Spot adapters: Binance Alpha, Binance, OKX, Bitget, Bybit, MEXC, Gate.io, KuCoin, CoinGecko, CoinMarketCap (API key), and CoinPaprika.
+- Binance USDⓈ-M perpetual futures adapter.
+- Global market-rank enrichment through CoinGecko, CoinMarketCap, or CoinPaprika.
+- SQLite persistence for alerts, scanner state, announcement destinations, BSC events, and verified campaign records.
+- Persistent price-alert polling.
+- Independent Binance and OKX announcement scanners with five-second polling, baseline protection, deduplication, and PKT timestamps.
+- Telegram groups and channels automatically register when the bot is added; destinations deactivate when the bot is removed.
+- Admin-configured group welcome messages.
+- BSC address-history ingestion for the separately configured Alpha airdrop, TGE, and Booster addresses.
+- Campaign calculation and message-formatting modules for Alpha airdrops, TGE, and Booster.
+
+## Important integration status
+
+This is not yet a production-ready release. The following work still needs implementation and live validation before the campaign commands can report real campaigns:
+
+- Complete exchange coverage for every configured spot and futures priority.
+- Verify current Binance Alpha token-list response fields and exchange behavior against live responses.
+- Verify announcement API parsing and delivery in real Telegram groups/channels.
+- Add the campaign-specific data-source adapters and correlation logic for Alpha airdrops, Alpha TGE, Booster, and Binance Wallet/PancakeSwap campaigns.
+- Decode and reconcile BSC events with official campaign records; raw transfers are never treated as campaign proof.
+- Test live lifecycle transitions, reminder editing, claim progress, and recovery after restarts.
+- Complete Codespaces integration tests using the user's Telegram token and provider credentials.
+
+Commands intentionally show no active campaign when no verified campaign record exists. They do not invent campaign details or display unverified candidates.
 
 ## Requirements
 
 - Python 3.12
-- A Telegram bot token from BotFather
-- Optional provider API keys (configured only in local environment variables)
+- Telegram bot token from BotFather
+- BSC RPC URL and BscScan API key for address-history monitoring
+- Optional CoinMarketCap API key
 
-## Local setup
+## Setup
 
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# Linux/macOS/Codespaces:
-source .venv/bin/activate
+Create a virtual environment, install requirements.txt, and copy .env.example to .env.
 
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-cp .env.example .env
-```
+On Windows PowerShell:
+    python -m venv .venv
+    .venv\Scripts\Activate.ps1
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+    copy .env.example .env
 
-Edit `.env` and set `TELEGRAM_BOT_TOKEN`. Never commit your real `.env`.
+On Linux/macOS/Codespaces:
+    python -m venv .venv
+    source .venv/bin/activate
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+    cp .env.example .env
 
-Run:
+Set the required values in .env:
+- TELEGRAM_BOT_TOKEN
+- TELEGRAM_ADMIN_IDS (comma-separated Telegram numeric IDs)
+- BSC_RPC_URL
+- BSCSCAN_API_KEY
 
-```bash
-python -m app
-```
+Optional:
+- COINMARKETCAP_API_KEY
 
-## Planned modules
+Never commit the real .env file or any API credentials.
 
-- Telegram commands: `/alpha`, `/coin`, `/prep`, `/alert`, `/airdrop`, `/TGE`, `/booster`, `/myid`, `/setwelcome`
-- Spot and futures market data providers
-- Persistent price alerts and notification deduplication
-- Independent Binance and OKX announcement scanners
-- Binance Alpha airdrop tracker
-- Binance Alpha TGE tracker
-- Binance Booster tracker
-- Binance Wallet campaign tracker
-- BSC RPC/WebSocket monitoring and PancakeSwap data adapters
+## Run
 
-## Safety and accuracy
+    python -m app
 
-- Secrets belong in environment variables, never source files.
-- Campaign values must come from verified sources.
-- Missing values must be shown as unavailable rather than fabricated.
-- Reward calculations must use the actual campaign rules.
-- Scanners must be isolated so one provider failure does not stop other scanners.
-- Startup must establish scanner baselines to avoid replaying historical alerts.
+## Tests
 
-## Development
+    pytest -q
+    ruff check app tests --select E9,F63,F7,F82
 
-Run tests with:
-
-```bash
-pytest -q
-```
+GitHub Actions runs the same checks on pushes to main and pull requests.
