@@ -1,0 +1,138 @@
+import asyncio
+import logging
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from app.services.http import HttpClient
+from app.trackers.announcements import Announcement, announcement_heading
+
+logger = logging.getLogger(__name__)
+PKT = ZoneInfo("Asia/Karachi")
+BASE = "https://www.binance.com"
+LIST_URL = BASE + "/bapi/apex/v1/public/apex/cms/article/list/query"
+CATALOGS = (49, 93)
+
+
+class BinanceAnnouncementScanner:
+    def __init__(self, bot, database, http: HttpClient | None = None,
+                 interval_seconds: int = 5) -> None:
+        self.bot = bot
+        self.database = database
+        self.http = http or HttpClient(timeout=10)
+        self.interval_seconds = max(5, interval_seconds)
+        self._owns_http = http is None
+        self._baseline_done = False
+
+    async def _fetch_catalog(self, catalog_id: int) -> list[dict]:
+        payload = await self.http.get_json(
+            LIST_URL,
+            params={"type": "1", "catalogId": str(catalog_id), "pageNo": "1", "pageSize": "20"},
+            headers={
+                "Referer": "https://www.binance.com/en/support/announcement",
+                "Accept-Language": "en",
+                "lang": "en",
+            },
+        )
+        data = payload.get("data", {}) if isinstance(payload, dict) else {}
+        rows = data.get("articles", data.get("catalogs", [])) if isinstance(data, dict) else []
+        return [row for row in rows if isinstance(row, dict)]
+
+    @staticmethod
+    def _article(row: dict, catalog_id: int) -> Announcement | None:
+        code = str(row.get("code") or row.get("id") or "")
+        title = str(row.get("title") or "").strip()
+        if not code or not title:
+            return None
+        url = str(row.get("url") or "")
+        if not url.startswith("http"):
+            url = f"{BASE}/en/support/announcement/{code}"
+        raw_time = row.get("releaseDate", row.get("publishTime", row.get("createdAt")))
+        try:
+            stamp = int(raw_time)
+            if stamp > 10**12:
+                stamp //= 1000
+            published = datetime.fromtimestamp(stamp, timezone.utc).astimezone(PKT)
+            published_text = published.strftime("%Y-%m-%d %H:%M:%S PKT")
+        except (TypeError, ValueError, OSError):
+            published_text = "Time unavailable"
+        lowered = title.lower()
+        campaign = catalog_id == 93 or any(
+            word in lowered for word in ("campaign", "promotion", "competition", "rewards hub")
+        )
+        return Announcement("Binance", title, url, published_text, campaign)
+
+    async def _seen(self, key: str) -> bool:
+        async with await self.database.connect() as db:
+            cursor = await db.execute(
+                "SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,)
+            )
+            return await cursor.fetchone() is not None
+
+    async def _mark_seen(self, key: str, sent: bool) -> None:
+        async with await self.database.connect() as db:
+            await db.execute(
+                """INSERT INTO notification_dedup(dedup_key,last_sent_at)
+                   VALUES(?, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
+                   ON CONFLICT(dedup_key) DO UPDATE SET
+                   last_sent_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE last_sent_at END""",
+                (key, int(sent), int(sent)),
+            )
+            await db.commit()
+
+    async def _scan_once(self) -> None:
+        batches = await asyncio.gather(
+            *(self._fetch_catalog(cid) for cid in CATALOGS), return_exceptions=True
+        )
+        rows_with_catalog: list[tuple[dict, int]] = []
+        for catalog_id, batch in zip(CATALOGS, batches):
+            if isinstance(batch, Exception):
+                logger.warning("Binance announcement catalog %s failed: %s", catalog_id, batch)
+                continue
+            rows_with_catalog.extend((row, catalog_id) for row in batch)
+
+        if not self._baseline_done:
+            for row, catalog_id in rows_with_catalog:
+                item = self._article(row, catalog_id)
+                if item:
+                    code = str(row.get("code") or row.get("id"))
+                    await self._mark_seen(f"binance:{code}", False)
+            self._baseline_done = True
+            logger.info("Binance announcement baseline established")
+            return
+
+        for row, catalog_id in rows_with_catalog:
+            item = self._article(row, catalog_id)
+            if item is None:
+                continue
+            code = str(row.get("code") or row.get("id"))
+            key = f"binance:{code}"
+            if await self._seen(key):
+                continue
+            text = (
+                f"{announcement_heading(item)}\n\n"
+                f"📌 {item.title}\n"
+                f"🕒 {item.published_at}\n\n"
+                f"🔗 Event: <a href=\"{item.url}\">Open Event</a>"
+            )
+            sent = False
+            try:
+                await self.bot.send_message(chat_id=None, text=text, parse_mode="HTML")
+                sent = True
+            except Exception:
+                logger.exception("Binance announcement send failed for %s", code)
+            if sent:
+                await self._mark_seen(key, True)
+
+    async def run(self) -> None:
+        try:
+            while True:
+                try:
+                    await self._scan_once()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("Binance announcement scanner failed")
+                await asyncio.sleep(self.interval_seconds)
+        finally:
+            if self._owns_http:
+                await self.http.close()
