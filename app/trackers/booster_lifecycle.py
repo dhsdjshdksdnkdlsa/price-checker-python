@@ -6,7 +6,7 @@ from decimal import Decimal
 from app.storage.campaigns import CampaignStore
 from app.storage.deliveries import DeliveryStore
 from app.trackers.booster import BoosterCampaign
-from app.trackers.rendering import render_booster_live_notification
+from app.trackers.rendering import render_booster_campaign_notification
 
 logger = logging.getLogger(__name__)
 TRACKER = "booster"
@@ -35,6 +35,8 @@ def _to_payload(campaign: BoosterCampaign) -> dict:
                 "reward_currency": group.reward_currency,
                 "winner_count": group.winner_count,
                 "random_winners": group.random_winners,
+                "tier_label": group.tier_label,
+                "eligibility": group.eligibility,
             }
             for group in campaign.reward_groups
         ],
@@ -120,9 +122,9 @@ class BoosterLifecycle:
             return True
 
         campaign.live_verified = True
-        message = render_booster_live_notification(campaign)
+        message = render_booster_campaign_notification(campaign)
         for chat_id in await self.database.get_subscribers():
-            if await self.deliveries.get(TRACKER, campaign_id, chat_id, "new_live"):
+            if await self.deliveries.get(TRACKER, campaign_id, chat_id, "new_campaign"):
                 continue
             try:
                 sent = await self.bot.send_message(
@@ -135,5 +137,5 @@ class BoosterLifecycle:
                     TRACKER, campaign_id, chat_id, sent.message_id, "new_live"
                 )
             except Exception:
-                logger.exception("New Booster Live notification failed for %s", campaign_id)
+                logger.exception("New Booster Campaign notification failed for %s", campaign_id)
         return True
