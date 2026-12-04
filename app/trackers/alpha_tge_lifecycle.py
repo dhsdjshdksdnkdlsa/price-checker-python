@@ -54,6 +54,9 @@ def _verified(tge: TGE) -> bool:
         return False
     if tge.campaign_type and tge.campaign_type.upper() == "FSFC" and tge.slots is None:
         return False
+    if tge.campaign_type and "OVER" in tge.campaign_type.upper():
+        if tge.raised_bnb is None or tge.oversub_multiple is None or tge.oversub_multiple <= 1:
+            return False
     return True
 
 
