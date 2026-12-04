@@ -26,6 +26,8 @@ async def test_parser_saves_only_complete_pre_access_campaigns(tmp_path) -> None
                 "targetRaise": "100",
                 "userCap": "5",
                 "alphaPoints": "200",
+                "cost": "1 USDT",
+                "totalSlots": "10000",
                 "startTime": start.isoformat(),
                 "endTime": end.isoformat(),
                 "status": "active",
