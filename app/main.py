@@ -8,6 +8,7 @@ from app.storage.database import Database
 from app.bot.commands import register_handlers
 from app.trackers.manager import TrackerManager
 from app.trackers.binance_announcements import BinanceAnnouncementScanner
+from app.blockchain.address_scanner import BscAddressScanner
 from app.markets.service import MarketService
 from app.alerts.monitor import watch_price_alerts
 
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 async def post_init(application: Application) -> None:
     database = application.bot_data["database"]
+    settings = application.bot_data["settings"]
     await database.initialize()
     market_service = MarketService()
     application.bot_data["market_service"] = market_service
@@ -28,6 +30,10 @@ async def post_init(application: Application) -> None:
     )
     announcement_scanner = BinanceAnnouncementScanner(application.bot, database)
     manager.register("binance-announcements", announcement_scanner.run)
+    bsc_scanner = BscAddressScanner(
+        database, settings.bsc_rpc_url, settings.bscscan_api_key
+    )
+    manager.register("bsc-address-history", bsc_scanner.run)
     await manager.start()
     logger.info("Application startup completed")
 
