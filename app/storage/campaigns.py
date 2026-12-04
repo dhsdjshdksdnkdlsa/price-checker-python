@@ -22,3 +22,20 @@ class CampaignStore:
                 "verified": bool(row["verified"]),
                 "payload": json.loads(row["payload"]),
             }
+
+
+    async def list_verified(self, tracker: str, statuses: tuple[str, ...]) -> list[dict]:
+        if not statuses:
+            return []
+        placeholders = ",".join("?" for _ in statuses)
+        async with await self.database.connect() as db:
+            cursor = await db.execute(
+                f"""SELECT campaign_id,payload FROM campaigns
+                    WHERE tracker=? AND verified=1 AND status IN ({placeholders})""",
+                (tracker, *statuses),
+            )
+            rows = await cursor.fetchall()
+            return [
+                {"campaign_id": row["campaign_id"], "payload": json.loads(row["payload"])}
+                for row in rows
+            ]
