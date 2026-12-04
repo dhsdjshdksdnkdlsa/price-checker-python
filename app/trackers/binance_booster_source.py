@@ -34,7 +34,9 @@ def _int(value: str | None) -> int | None:
 
 
 def _reward_group(block: str, task_names: list[str]) -> RewardGroup:
-    pool_text = _field(block, ("Reward Pool", "Pool"), r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}")
+    pool_text = _field(
+        block, ("Reward Pool", "Pool"), r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}"
+    )
     reward_text = _field(
         block,
         ("Reward Per Winner", "Reward Per Slot", "Reward"),
@@ -42,14 +44,18 @@ def _reward_group(block: str, task_names: list[str]) -> RewardGroup:
     )
     slots = _int(_field(block, ("Slots", "Total Quota", "Quota"), r"[0-9][0-9,]*"))
     winners = _int(_field(block, ("Winners", "Random Winners"), r"[0-9][0-9,]*"))
-    random_winners = "random" in block.lower()
-    denominator = winners if winners is not None else slots
+    random_winners = "random" in block.lower() or "lucky draw" in block.lower()
+    denominator = winners if random_winners else slots
     pool = _amount(pool_text)
     if pool is None and reward_text and denominator:
         per_winner = _amount(reward_text)
         pool = per_winner * denominator if per_winner is not None else None
-    currency_match = re.search(r"\b(USDC|USDT|BNB|BTC|ETH)\b", pool_text or reward_text or "", re.I)
+    currency_match = re.search(
+        r"\b(USDC|USDT|BNB|BTC|ETH)\b", pool_text or reward_text or "", re.I
+    )
     currency = currency_match.group(1).upper() if currency_match else "USDC"
+    tier_label = _field(block, ("Tier", "Level"), r"[^\n|]{1,40}")
+    eligibility = _field(block, ("Eligibility", "Eligible"), r"[^\n|]{1,100}")
     return RewardGroup(
         task_names=task_names,
         reward_pool=pool,
@@ -57,6 +63,8 @@ def _reward_group(block: str, task_names: list[str]) -> RewardGroup:
         reward_currency=currency,
         winner_count=winners,
         random_winners=random_winners,
+        tier_label=tier_label,
+        eligibility=eligibility,
     )
 
 
@@ -70,7 +78,11 @@ def parse_booster_article(
     tasks = [
         line.strip()
         for line in lines
-        if re.match(r"Task\s*\d+\s*[:：\-]", line, flags=re.IGNORECASE)
+        if re.match(
+            r"(?:(?:Mandatory|Optional)\s+)?Task\s*\d+\s*[:：\-]",
+            line,
+            flags=re.IGNORECASE,
+        )
     ]
     name = _field(text, ("Name", "Campaign Name"), r"[^\n|]{2,100}") or title
     reward_pool = _field(
@@ -79,7 +91,7 @@ def parse_booster_article(
         r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}",
     )
     alpha_points = _field(text, ("Alpha Points", "Required Alpha Points"), r"[0-9][0-9,.]*")
-    cost = _field(text, ("Cost", "Fee"), r"[^\n|]{1,50}")
+    cost = _field(text, ("Deduct", "Cost", "Fee"), r"[^\n|]{1,50}")
     start_raw = _field(text, ("Starts", "Start Time", "Campaign Start"), r"[^\n|]{8,60}")
     end_raw = _field(text, ("Ends", "End Time", "Campaign End"), r"[^\n|]{8,60}")
     starts, ends = _start_time(start_raw), _start_time(end_raw)
