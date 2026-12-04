@@ -58,7 +58,8 @@ async def post_init(application: Application) -> None:
     manager.register(
         "bsc-address-history",
         BscAddressScanner(
-            database, settings.bsc_rpc_url, settings.bscscan_api_key
+            database, settings.bsc_rpc_url, settings.bscscan_api_key,
+            bot=application.bot, market_service=market_service,
         ).run,
     )
     manager.register(
