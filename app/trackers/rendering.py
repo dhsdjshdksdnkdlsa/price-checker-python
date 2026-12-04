@@ -176,7 +176,7 @@ def render_tge_ended(tge: TGE) -> str:
         f"🎯 Target: {_fmt(tge.target_bnb, 4)} BNB",
         f"💰 Raised: {_fmt(tge.raised_bnb, 4)} BNB",
         f"⚡️ Oversub: {_fmt(oversub, 2) if oversub is not None and oversub > 1 else '0'}x",
-        f"👥 Final Participants: {tge.participants if tge.participants is not None else 'N/A'}",
+        f"👥 Final Participants: {_fmt(tge.participants, 0)}",
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "💎 ALLOCATION CALCULATIONS",
