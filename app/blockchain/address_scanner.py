@@ -89,6 +89,7 @@ class BscAddressScanner:
     async def _store(self, address_key: str, address: str,
                      event_type: str, rows: list[dict]) -> int:
         inserted = 0
+        booster_signals = []
         async with await self.database.connect() as db:
             for row in rows:
                 tx_hash = str(row.get("hash") or "").lower()
@@ -111,8 +112,10 @@ class BscAddressScanner:
                 if cursor.rowcount:
                     inserted += 1
                     if address_key == "booster" and event_type == "token_transfer":
-                        await self._send_booster_deposit_signal(row)
+                        booster_signals.append(row)
             await db.commit()
+        for row in booster_signals:
+            await self._send_booster_deposit_signal(row)
         if inserted:
             logger.info("Stored %d new %s events for %s", inserted, event_type, address_key)
         return inserted
