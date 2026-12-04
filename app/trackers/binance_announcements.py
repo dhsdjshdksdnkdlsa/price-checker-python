@@ -148,7 +148,7 @@ class BinanceAnnouncementScanner:
                     article.url,
                     headers={"Referer": "https://www.binance.com/en/support/announcement"},
                 )
-                if loop.time() - self._usdc_price_checked_at >= 30 or self._usdc_price is None:
+                if loop.time() - self._usdc_price_checked_at >= 30:
                     stablecoin = await self.market_service.spot("USDC")
                     self._usdc_price = stablecoin.price if stablecoin else None
                     self._usdc_price_checked_at = loop.time()
