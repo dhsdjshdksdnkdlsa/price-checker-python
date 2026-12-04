@@ -109,8 +109,7 @@ class AlphaTgeCampaignParser:
         seen = set()
         for row in _walk(payload):
             if not any(
-                isinstance(value, str) and value.lower() == TGE_ADDRESS
-                for value in row.values()
+                isinstance(value, str) and value.lower() == TGE_ADDRESS for value in row.values()
             ):
                 continue
             values = {key: _first(row, aliases) for key, aliases in ALIASES.items()}
