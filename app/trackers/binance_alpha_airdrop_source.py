@@ -112,6 +112,9 @@ def parse_alpha_airdrop_article(
         r"[^\n|]{8,60}",
     )
     parsed_start = _start_time(start_raw)
+    postponed = bool(re.search(r"\\b(postponed|delayed|rescheduled)\\b", text, re.IGNORECASE))
+    end_raw = _field(text, ("Airdrop End", "Claim End", "End Time"), r"[^\\n|]{8,60}")
+    parsed_end = _start_time(end_raw)
     contract_match = re.search(
         r"(?:Contract Address|Token Contract|Contract)\s*[:：]\s*(0x[a-fA-F0-9]{40})",
         text,
@@ -126,10 +129,14 @@ def parse_alpha_airdrop_article(
         total_slots=slots,
         start_utc=parsed_start,
         contract=contract or (contract_match.group(1) if contract_match else None),
+        postponed=postponed and parsed_start is None,
+        end_utc=parsed_end,
     )
 
 
 def campaign_status(item: AlphaAirdrop) -> str:
+    if item.postponed:
+        return "postponed"
     if not item.start_utc:
         return "pending"
     try:
