@@ -18,9 +18,10 @@ class RewardGroup:
 
     @property
     def reward_per_slot(self) -> Decimal | None:
-        if self.reward_pool is None or self.slots is None:
+        denominator = self.winner_count if self.winner_count is not None else self.slots
+        if self.reward_pool is None or denominator is None:
             return None
-        return reward_per_slot(self.reward_pool, self.slots)
+        return reward_per_slot(self.reward_pool, denominator)
 
 
 @dataclass(slots=True)
