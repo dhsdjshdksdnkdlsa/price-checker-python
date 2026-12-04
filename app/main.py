@@ -8,8 +8,8 @@ from app.blockchain.address_scanner import BscAddressScanner
 from app.bot.commands import register_handlers
 from app.config import get_settings
 from app.logging_config import configure_logging
-from app.markets.service import MarketService
 from app.markets.listings import MarketListingScanner
+from app.markets.service import MarketService
 from app.storage.database import Database
 from app.trackers.alpha_airdrop_lifecycle import AlphaAirdropLifecycle
 from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
