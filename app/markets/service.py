@@ -88,22 +88,15 @@ class MarketService:
         providers = (self.coingecko, self.coinmarketcap, self.coinpaprika)
         return await self._parallel_priority(providers, symbol, timeout_seconds=1.0)
 
-    async def _add_global_rank(self, snapshot: MarketSnapshot) -> MarketSnapshot:
-        try:
-            global_data = await self._global_lookup(snapshot.symbol)
-            if global_data is not None:
-                snapshot.rank = global_data.rank
-        except Exception:
-            logger.warning("Global rank enrichment unavailable for %s", snapshot.symbol)
-        return snapshot
-
     async def _priority_lookup(self, providers, symbol: str) -> MarketSnapshot | None:
         return await self._parallel_priority(providers, symbol, timeout_seconds=2.0)
 
     async def spot(self, symbol: str) -> MarketSnapshot | None:
         snapshot = await self._priority_lookup(self.providers, symbol)
         if snapshot is not None:
-            return await self._add_global_rank(snapshot)
+            return snapshot
+        # If no spot exchange lists the pair, use one global provider as the
+        # complete fallback snapshot. Never merge its fields into an exchange.
         return await self._global_lookup(symbol)
 
     async def spot_all(self, symbol: str) -> list[MarketSnapshot]:
@@ -138,14 +131,13 @@ class MarketService:
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
         try:
             snapshot = await asyncio.wait_for(self.alpha_provider.lookup(symbol), timeout=2.0)
-            return await self._add_global_rank(snapshot) if snapshot else None
+            return snapshot
         except Exception:
             logger.exception("Binance Alpha lookup failed for %s", symbol)
             return None
 
     async def futures(self, symbol: str) -> MarketSnapshot | None:
-        snapshot = await self._priority_lookup(self.futures_providers, symbol)
-        return await self._add_global_rank(snapshot) if snapshot is not None else None
+        return await self._priority_lookup(self.futures_providers, symbol)
 
     async def price_by_contract(self, contract: str) -> float | None:
         try:
