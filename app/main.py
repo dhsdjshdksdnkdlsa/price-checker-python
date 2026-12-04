@@ -9,6 +9,7 @@ from app.bot.commands import register_handlers
 from app.config import get_settings
 from app.logging_config import configure_logging
 from app.markets.service import MarketService
+from app.markets.listings import MarketListingScanner
 from app.storage.database import Database
 from app.trackers.alpha_airdrop_lifecycle import AlphaAirdropLifecycle
 from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
@@ -39,6 +40,7 @@ async def post_init(application: Application) -> None:
     application.bot_data["booster_lifecycle"] = booster_lifecycle
 
     manager: TrackerManager = application.bot_data["tracker_manager"]
+    manager.register("market-listings", MarketListingScanner(market_service, database).run)
     manager.register(
         "price-alerts",
         lambda: watch_price_alerts(application.bot, database, market_service, interval_seconds=15),
