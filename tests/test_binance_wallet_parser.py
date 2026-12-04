@@ -34,7 +34,7 @@ async def test_parser_saves_only_complete_pre_access_campaigns(tmp_path) -> None
     }
     count = await parser.process_response(
         "https://api.pancakeswap.finance/campaigns",
-        "https://pancakeswap.finance/pre-access/001",
+        "https://pi.pancakeswap.finance/?campaignId=campaign-001",
         payload,
     )
     assert count == 1
