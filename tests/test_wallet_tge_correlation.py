@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
 import pytest
 
@@ -8,29 +7,11 @@ from app.storage.database import Database
 from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
 
 
-class FakeTgeLifecycle:
-    def __init__(self):
-        self.items = []
-
-    async def ingest(self, campaign_id, tge, status, notify=True):
-        self.items.append((campaign_id, tge, status, notify))
-        return True
-
-
-class FakeMarket:
-    async def spot(self, symbol):
-        assert symbol == "BNB"
-        return SimpleNamespace(price=600.0)
-
-
 @pytest.mark.asyncio
-async def test_pre_access_tge_is_stored_separately_and_correlated(tmp_path) -> None:
+async def test_binance_wallet_pre_access_is_stored_separately_from_alpha_tge(tmp_path) -> None:
     database = Database(str(tmp_path / "wallet-tge.sqlite3"))
     await database.initialize()
-    lifecycle = FakeTgeLifecycle()
-    parser = BinanceWalletCampaignParser(
-        database, tge_lifecycle=lifecycle, market_service=FakeMarket()
-    )
+    parser = BinanceWalletCampaignParser(database)
     start = datetime.now(UTC) + timedelta(hours=1)
     end = start + timedelta(hours=2)
     payload = {
@@ -65,11 +46,4 @@ async def test_pre_access_tge_is_stored_separately_and_correlated(tmp_path) -> N
     assert count == 1
     wallet_record = await CampaignStore(database).get("binance_wallet", "wallet-tge-1")
     assert wallet_record["payload"]["campaign_type"] == "PRE-ACCESS"
-    assert len(lifecycle.items) == 1
-    campaign_id, tge, status, notify = lifecycle.items[0]
-    assert campaign_id == "wallet-tge-1"
-    assert tge.token == "EXM"
-    assert tge.bnb_usd == 600
-    assert tge.campaign_type == "FSFC"
-    assert status == "upcoming"
-    assert notify is False
+    assert await database.get_active_campaigns("alpha_tge") == []
