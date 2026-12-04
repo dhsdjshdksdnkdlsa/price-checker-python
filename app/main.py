@@ -69,6 +69,9 @@ async def post_init(application: Application) -> None:
         ).run,
     )
     manager.register("alpha-airdrop-reminders", airdrop_lifecycle.run_reminder_loop)
+    manager.register(
+        "alpha-airdrop-claim-progress", airdrop_lifecycle.run_claim_progress_loop
+    )
     await manager.start()
     logger.info("Application startup completed")
 
