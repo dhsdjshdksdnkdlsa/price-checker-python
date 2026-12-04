@@ -80,7 +80,6 @@ def _verified(tge: TGE) -> bool:
         tge.end_utc,
         tge.campaign_type,
         tge.required_points,
-        tge.cost,
     )
     if any(value is None or value == "" for value in required):
         return False
@@ -99,7 +98,9 @@ def _verified(tge: TGE) -> bool:
         )
     ):
         return False
-    if tge.required_points < 0 or tge.cost < 0 or tge.participants < 0:
+    if tge.required_points < 0 or tge.participants < 0:
+        return False
+    if tge.cost is not None and tge.cost < 0:
         return False
     try:
         start = datetime.fromisoformat(tge.start_utc.replace("Z", "+00:00"))
