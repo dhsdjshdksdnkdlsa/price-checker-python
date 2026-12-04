@@ -1,4 +1,6 @@
 import logging
+import re
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from app.storage.campaigns import CampaignStore
@@ -39,58 +41,38 @@ def _verified(campaign: BoosterCampaign) -> bool:
         campaign.name, campaign.reward_pool, campaign.alpha_points, campaign.cost,
         campaign.starts_utc, campaign.ends_utc, campaign.url,
     )
-    if any(value is None or value == "" for value in required):
+    if any(value is None or str(value).strip().upper() in {"", "N/A", "TBA", "UNKNOWN"} for value in required):
+        return False
+    if not campaign.url.startswith(("https://", "http://")):
+        return False
+    try:
+        total_pool = Decimal(re.sub(r"[^0-9.]", "", campaign.reward_pool))
+        points = Decimal(re.sub(r"[^0-9.]", "", campaign.alpha_points))
+        cost = Decimal(re.sub(r"[^0-9.]", "", campaign.cost))
+        start = datetime.fromisoformat(campaign.starts_utc.replace("Z", "+00:00"))
+        end = datetime.fromisoformat(campaign.ends_utc.replace("Z", "+00:00"))
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        if total_pool <= 0 or points < 0 or cost < 0 or end <= start:
+            return False
+    except (ValueError, TypeError, ArithmeticError):
         return False
     if not campaign.tasks or not campaign.reward_groups:
         return False
     for group in campaign.reward_groups:
         winners = group.winner_count if group.winner_count is not None else group.slots
-        if not group.task_names or group.reward_pool is None or winners is None or winners <= 0:
+        if (
+            not group.task_names or group.reward_pool is None
+            or group.reward_pool <= 0 or winners is None or winners <= 0
+        ):
+            return False
+        if group.slots is not None and group.slots <= 0:
             return False
         if group.random_winners and group.winner_count is None:
             return False
-        if group.reward_currency.upper() == "USDC" and campaign.usdc_usd is None:
-            return False
+        if group.reward_currency.upper() == "USDC":
+            if campaign.usdc_usd is None or campaign.usdc_usd <= 0:
+                return False
     return True
-
-
-class BoosterLifecycle:
-    def __init__(self, database, bot) -> None:
-        self.database = database
-        self.bot = bot
-        self.campaigns = CampaignStore(database)
-        self.deliveries = DeliveryStore(database)
-
-    async def initialize(self) -> None:
-        await self.deliveries.initialize()
-
-    async def ingest(self, campaign_id: str, campaign: BoosterCampaign,
-                     status: str = "active", notify: bool = True) -> bool:
-        if status not in {"upcoming", "active", "ended"}:
-            raise ValueError("Booster status must be upcoming, active or ended")
-        previous = await self.campaigns.get(TRACKER, campaign_id)
-        verified = _verified(campaign)
-        payload = _to_payload(campaign)
-        await self.database.save_campaign(
-            TRACKER, campaign_id, status if verified else "pending", verified, payload
-        )
-        if not verified or status != "active":
-            return False
-        if not notify:
-            return True
-        campaign.live_verified = True
-        message = render_booster_live_notification(campaign)
-        for chat_id in await self.database.get_subscribers():
-            if await self.deliveries.get(TRACKER, campaign_id, chat_id, "new_live"):
-                continue
-            try:
-                sent = await self.bot.send_message(
-                    chat_id=chat_id, text=message, parse_mode="HTML",
-                    disable_web_page_preview=True,
-                )
-                await self.deliveries.save(
-                    TRACKER, campaign_id, chat_id, sent.message_id, "new_live"
-                )
-            except Exception:
-                logger.exception("New Booster Live notification failed for %s", campaign_id)
-        return True
