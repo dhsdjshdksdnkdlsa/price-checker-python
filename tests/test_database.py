@@ -16,3 +16,42 @@ async def test_database_initializes(tmp_path: Path) -> None:
         )
         row = await cursor.fetchone()
         assert row is not None
+
+
+
+@pytest.mark.asyncio
+async def test_announcement_archive_searches_by_date_and_topic(tmp_path: Path) -> None:
+    database = Database(str(tmp_path / "announcements.sqlite3"))
+    await database.initialize()
+    await database.save_announcement(
+        "binance",
+        "article-1",
+        "Introducing Gacha on Binance Wallet",
+        "https://www.binance.com/en/support/announcement/article-1",
+        "2026-11-25 10:50",
+        False,
+    )
+    await database.save_announcement(
+        "binance",
+        "article-2",
+        "Introducing Gacha on Binance Wallet - Details",
+        "https://www.binance.com/en/support/announcement/article-2",
+        "2026-11-25 11:00",
+        False,
+    )
+    await database.save_announcement(
+        "okx",
+        "okx-1",
+        "OKX Trading Rewards Campaign",
+        "https://www.okx.com/help/okx-1",
+        "2026-11-25 12:00",
+        True,
+    )
+
+    dated = await database.search_announcements("binance", published_date="2026-11-25")
+    assert len(dated) == 2
+    topic = await database.search_announcements("binance", topic="Gacha")
+    assert len(topic) == 1
+    assert topic[0]["title"] == "Introducing Gacha on Binance Wallet - Details"
+    other_exchange = await database.search_announcements("okx", topic="rewards")
+    assert len(other_exchange) == 1
