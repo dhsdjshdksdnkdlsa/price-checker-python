@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 from telegram import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
@@ -66,7 +67,7 @@ class AlphaAirdropLifecycle:
         }
         if item.postponed:
             await self.database.save_campaign(TRACKER, campaign_id, "postponed", False, payload)
-            if not all((item.token, item.network, item.contract)):
+            if not all((item.token, item.network)) or not item.contract or not re.fullmatch(r"0x[a-fA-F0-9]{40}", item.contract):
                 return True
             if notify:
                 message = render_postponed(item)
