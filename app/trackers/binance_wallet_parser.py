@@ -124,7 +124,9 @@ def _verified_wallet_campaign(campaign: WalletCampaign, tge_mode: str) -> bool:
     allocation, price, target, cap, points, cost = numeric
     if min(allocation, price, target, cap) <= 0 or points < 0 or cost < 0:
         return False
-    if campaign.slots is None or campaign.slots <= 0:
+    if tge_mode != "OVERSUBSCRIBED" and (
+        campaign.slots is None or campaign.slots <= 0
+    ):
         return False
     start = _time(campaign.start_utc)
     end = _time(campaign.end_utc)
