@@ -137,6 +137,7 @@ class BscAddressScanner:
                         address_key == "alpha_airdrop"
                         and event_type == "token_transfer"
                         and str(row.get("to", "")).lower() == address.lower()
+                        and (self._token_amount(row) or Decimal("0")) > 0
                     ):
                         alpha_token_signals.append(row)
             await db.commit()
