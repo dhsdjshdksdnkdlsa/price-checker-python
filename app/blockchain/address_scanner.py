@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.blockchain.bsc import BscRpc
 from app.blockchain.bscscan import BscScanClient
+from app.blockchain.bsc_websocket import BscWebSocketWakeup
 
 logger = logging.getLogger(__name__)
 
@@ -23,13 +24,16 @@ class BscAddressScanner:
     """Stores watched BSC address history and emits Booster incoming-deposit signals."""
 
     def __init__(self, database, rpc_url: str, bscscan_key: str,
-                 interval_seconds: int = 20, bot=None, market_service=None) -> None:
+                 interval_seconds: int = 20, bot=None, market_service=None,
+                 ws_url: str = "") -> None:
         self.database = database
         self.rpc = BscRpc(rpc_url) if rpc_url else None
         self.explorer = BscScanClient(bscscan_key) if bscscan_key else None
         self.interval_seconds = max(15, interval_seconds)
         self.bot = bot
         self.market_service = market_service
+        self.ws_url = ws_url
+        self._ws_event = asyncio.Event()
 
     @staticmethod
     def _token_amount(row: dict) -> Decimal | None:
@@ -153,6 +157,15 @@ class BscAddressScanner:
         if latest_seen >= cursor:
             await self.database.set_scanner_cursor(name, latest_seen + 1, True)
 
+    async def _scan_all(self) -> None:
+        for name, address in WATCHED_ADDRESSES.items():
+            try:
+                await self._scan_address(name, address)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("BSC scan failed for %s", name)
+
     async def run(self) -> None:
         if self.rpc is None or self.explorer is None:
             logger.warning(
@@ -160,12 +173,33 @@ class BscAddressScanner:
             )
             await asyncio.Future()
             return
-        while True:
-            for name, address in WATCHED_ADDRESSES.items():
-                try:
-                    await self._scan_address(name, address)
-                except asyncio.CancelledError:
-                    raise
-                except Exception:
-                    logger.exception("BSC scan failed for %s", name)
-            await asyncio.sleep(self.interval_seconds)
+        websocket_task = None
+        if self.ws_url:
+            websocket_task = asyncio.create_task(
+                BscWebSocketWakeup(self.ws_url, self._ws_event).run(),
+                name="bsc-websocket-wakeup",
+            )
+        loop = asyncio.get_running_loop()
+        last_scan = loop.time()
+        try:
+            await self._scan_all()
+            while True:
+                if websocket_task is None:
+                    await asyncio.sleep(self.interval_seconds)
+                else:
+                    try:
+                        await asyncio.wait_for(
+                            self._ws_event.wait(), timeout=self.interval_seconds
+                        )
+                    except asyncio.TimeoutError:
+                        pass
+                    self._ws_event.clear()
+                    elapsed = loop.time() - last_scan
+                    if elapsed < 5:
+                        await asyncio.sleep(5 - elapsed)
+                await self._scan_all()
+                last_scan = loop.time()
+        finally:
+            if websocket_task is not None:
+                websocket_task.cancel()
+                await asyncio.gather(websocket_task, return_exceptions=True)
