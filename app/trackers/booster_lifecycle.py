@@ -47,6 +47,8 @@ def _verified(campaign: BoosterCampaign) -> bool:
         winners = group.winner_count if group.winner_count is not None else group.slots
         if not group.task_names or group.reward_pool is None or winners is None or winners <= 0:
             return False
+        if group.random_winners and group.winner_count is None:
+            return False
         if group.reward_currency.upper() == "USDC" and campaign.usdc_usd is None:
             return False
     return True
@@ -63,7 +65,7 @@ class BoosterLifecycle:
         await self.deliveries.initialize()
 
     async def ingest(self, campaign_id: str, campaign: BoosterCampaign,
-                     status: str = "active") -> bool:
+                     status: str = "active", notify: bool = True) -> bool:
         if status not in {"upcoming", "active", "ended"}:
             raise ValueError("Booster status must be upcoming, active or ended")
         previous = await self.campaigns.get(TRACKER, campaign_id)
@@ -74,6 +76,8 @@ class BoosterLifecycle:
         )
         if not verified or status != "active":
             return False
+        if not notify:
+            return True
         if previous and previous.get("verified") and previous.get("status") == "active":
             return True
 
