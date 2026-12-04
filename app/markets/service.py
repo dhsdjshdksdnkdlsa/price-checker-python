@@ -99,25 +99,24 @@ class MarketService:
         return await self._parallel_priority(providers, symbol, timeout_seconds=1.0)
 
     async def _priority_lookup(self, providers, symbol: str) -> MarketSnapshot | None:
-        if not providers:
-            return None
-        # Always give the highest-priority exchange the first attempt.
-        # Only query lower-priority exchanges if it cannot provide a valid price.
-        first = providers[0]
-        try:
-            snapshot = await asyncio.wait_for(first.lookup(symbol), timeout=2.0)
-            if snapshot is not None and snapshot.price is not None:
-                return snapshot
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            logger.warning(
-                "Primary market source %s failed for %s: %r",
-                first.__class__.__name__,
-                symbol,
-                exc,
-            )
-        return await self._parallel_priority(providers[1:], symbol, timeout_seconds=2.0)
+        # Strictly query exchanges one at a time in the configured order.
+        # Return the first exchange with a usable price; never let a faster
+        # lower-priority exchange beat an earlier exchange.
+        for provider in providers:
+            try:
+                snapshot = await asyncio.wait_for(provider.lookup(symbol), timeout=2.0)
+                if snapshot is not None and snapshot.price is not None:
+                    return snapshot
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning(
+                    "Market source %s failed for %s; trying next priority: %r",
+                    provider.__class__.__name__,
+                    symbol,
+                    exc,
+                )
+        return None
 
     async def spot(self, symbol: str) -> MarketSnapshot | None:
         snapshot = await self._priority_lookup(self.providers, symbol)
