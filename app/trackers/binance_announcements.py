@@ -39,8 +39,23 @@ class BinanceAnnouncementScanner:
             },
         )
         data = payload.get("data", {}) if isinstance(payload, dict) else {}
-        rows = data.get("articles", data.get("catalogs", [])) if isinstance(data, dict) else []
-        return [row for row in rows if isinstance(row, dict)]
+        if isinstance(data, list):
+            return [row for row in data if isinstance(row, dict)]
+        if not isinstance(data, dict):
+            return []
+        rows = data.get("articles")
+        if isinstance(rows, list):
+            return [row for row in rows if isinstance(row, dict)]
+        flattened = []
+        for catalog in data.get("catalogs", []):
+            if not isinstance(catalog, dict):
+                continue
+            articles = catalog.get("articles")
+            if isinstance(articles, list):
+                flattened.extend(row for row in articles if isinstance(row, dict))
+            elif catalog.get("title") or catalog.get("code"):
+                flattened.append(catalog)
+        return flattened
 
     @staticmethod
     def _article(row: dict, catalog_id: int) -> Announcement | None:
