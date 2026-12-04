@@ -85,35 +85,34 @@ def render_tge_detected(tge: TGE) -> str:
 
 def render_tge_started(tge: TGE) -> str:
     over = _oversubscribed(tge)
-    kind = "Oversubscribed" if over else (tge.campaign_type or "N/A")
+    kind = "Oversubscribed" if over else "FSFC"
     lines = [
-        "🚀 TGE STARTED",
+        "🚀 Binance Alpha TGE Started",
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
         "📋 TGE DETAILS",
         "",
         f"🪙 Token: {tge.token}",
-        f"📄 Contract: {tge.contract}",
+        f"💎 Total Tokens: {_fmt(tge.offering)}",
         f"⚡️ Type: {kind}",
         f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
-        f"💰 Cost: {_fmt(tge.cost)}",
     ]
-    if over:
-        lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
+    if not over:
+        lines.append(f"🎟️ Slots: {tge.slots if tge.slots is not None else 'N/A'}")
     else:
-        lines.append(f"🎟 Slots: {tge.slots if tge.slots is not None else 'N/A'}")
+        lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
     lines += [
-        f"👥 Total Participants: {tge.participants if tge.participants is not None else 'N/A'}",
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
-        "💰 ALLOCATION DETAILS",
+        "💰 Other DETAILS",
         "",
-        f"🎁 Offering: {_fmt(tge.offering)} {tge.token}",
-        f"🎯 Target Raised: {_fmt(tge.target_bnb, 4)} BNB",
-        f"👤 Per User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
+        f"🎯 Target Raise: {_fmt(tge.target_bnb, 4)} BNB",
+        f"👤 User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
+        f"💰 Est. Price: {_fmt(tge.token_price_bnb)} BNB (~{_usd(tge.token_price_bnb, tge.bnb_usd)})",
         f"💹 BNB Price: {_usd(Decimal('1'), tge.bnb_usd)}",
+        f"👥 Total Participants: {tge.participants if tge.participants is not None else 'N/A'}",
         "",
         f"🟢 Start: {utc_time(tge.start_utc)}",
         f"🔴 End: {utc_time(tge.end_utc)}",
@@ -181,7 +180,7 @@ def render_tge_ended(tge: TGE) -> str:
                 f"🔄 Refund: {_fmt(returned, 6)} BNB",
                 "",
             ]
-    lines += ["━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {utc_time(tge.end_utc)}"]
+    lines += [f"💹 BNB Price: {_usd(Decimal("1"), tge.bnb_usd)}", "", "━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {utc_time(tge.end_utc)}"]
     return "\n".join(lines)
 
 
