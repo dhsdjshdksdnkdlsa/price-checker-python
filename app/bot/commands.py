@@ -218,8 +218,9 @@ async def tge_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
             user_cap_bnb=_decimal(row.get("user_cap_bnb")),
             token_price_bnb=_decimal(row.get("token_price_bnb")),
             bnb_usd=_decimal(row.get("bnb_usd")),
-            participants=row.get("participants"), start_utc=row.get("start_utc"),
-            end_utc=row.get("end_utc"), campaign_type=row.get("campaign_type"),
+            participants=row.get("participants"), slots=row.get("slots"),
+            start_utc=row.get("start_utc"), end_utc=row.get("end_utc"),
+            campaign_type=row.get("campaign_type"),
             required_points=row.get("required_points"), cost=_decimal(row.get("cost")),
         )
         await update.effective_message.reply_text(render_tge_live(tge))
