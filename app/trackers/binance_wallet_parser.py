@@ -207,7 +207,7 @@ class BinanceWalletCampaignParser:
                     continue
                 import asyncio
                 now = asyncio.get_running_loop().time()
-                if now - self._bnb_price_checked_at >= 30 or self._bnb_price is None:
+                if now - self._bnb_price_checked_at >= 30:
                     bnb_snapshot = await self.market_service.spot("BNB")
                     self._bnb_price = _decimal(bnb_snapshot.price) if bnb_snapshot else None
                     self._bnb_price_checked_at = now
