@@ -9,7 +9,7 @@ from app.trackers.alpha_tge import TGE
 from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
 from app.trackers.booster import BoosterCampaign, RewardGroup
 from app.trackers.booster_lifecycle import BoosterLifecycle
-from app.trackers.rendering import render_tge_ended, render_tge_started
+from app.trackers.rendering import render_tge_detected, render_tge_ended, render_tge_started
 
 
 class FakeMarketService:
@@ -162,7 +162,7 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     assert started.index("💰 Est. Price:") < started.index("⚡️ Type:")
     assert "Contract:" not in started
     tge.cost = None
-    detected = __import__("app.trackers.rendering", fromlist=["render_tge_detected"]).render_tge_detected(tge)
+    detected = render_tge_detected(tge)
     assert "cost : \n" in detected
     assert "📋 TGE INFORMATION" in detected
 
