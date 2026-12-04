@@ -86,6 +86,8 @@ async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> 
         url="https://example.com/booster",
         usdc_usd=Decimal("1"),
     )
+    assert await lifecycle.ingest("booster-1", campaign, "upcoming")
+    assert bot.sent == []
     assert await lifecycle.ingest("booster-1", campaign, "active")
     assert len(bot.sent) == 1
     assert "🌟 NEW BOOSTER CAMPAIGN" in bot.sent[0]["text"]
