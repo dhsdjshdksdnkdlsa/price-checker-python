@@ -84,6 +84,7 @@ def main() -> None:
     logger.info("Starting Price Checker Python bot")
     application.run_polling(
         allowed_updates=[
-            Update.MESSAGE, Update.CALLBACK_QUERY, Update.MY_CHAT_MEMBER
+            Update.MESSAGE, Update.CALLBACK_QUERY,
+            Update.MY_CHAT_MEMBER, Update.CHAT_MEMBER,
         ]
     )
