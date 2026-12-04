@@ -66,6 +66,8 @@ class AlphaAirdropLifecycle:
         }
         if item.postponed:
             await self.database.save_campaign(TRACKER, campaign_id, "postponed", False, payload)
+            if not all((item.token, item.network, item.contract)):
+                return True
             if notify:
                 message = render_postponed(item)
                 for chat_id in await self.database.get_subscribers():
@@ -78,6 +80,10 @@ class AlphaAirdropLifecycle:
                         )
                     except Exception:
                         logger.exception("Alpha airdrop postponed notice failed")
+            return True
+
+        if previous_status == "postponed" and ready and not item.contract:
+            await self.database.save_campaign(TRACKER, campaign_id, "postponed", False, payload)
             return True
 
         await self.database.save_campaign(
