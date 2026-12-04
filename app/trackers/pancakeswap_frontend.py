@@ -5,6 +5,7 @@ import logging
 from urllib.parse import urlparse
 
 from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
+from app.trackers.alpha_tge_source import AlphaTgeCampaignParser
 
 logger = logging.getLogger(__name__)
 START_URL = "https://pancakeswap.finance/swap?chain=bsc"
@@ -19,14 +20,17 @@ class PancakeSwapFrontendMonitor:
     """
 
     def __init__(
-        self, database, interval_seconds: int = 30, tge_lifecycle=None, market_service=None
+        self, database, interval_seconds: int = 30, alpha_tge_lifecycle=None, market_service=None
     ) -> None:
         self.database = database
         self.interval_seconds = max(15, interval_seconds)
         self._capture_tasks: set[asyncio.Task] = set()
         self._baseline_done = False
-        self.campaign_parser = BinanceWalletCampaignParser(
-            database, tge_lifecycle=tge_lifecycle, market_service=market_service
+        self.campaign_parser = BinanceWalletCampaignParser(database)
+        self.alpha_tge_parser = (
+            AlphaTgeCampaignParser(database, alpha_tge_lifecycle, market_service)
+            if alpha_tge_lifecycle is not None and market_service is not None
+            else None
         )
 
     async def _capture(self, response) -> None:
@@ -71,6 +75,10 @@ class PancakeSwapFrontendMonitor:
             await self.campaign_parser.process_response(
                 request_url, page_url, payload, notify=self._baseline_done
             )
+            if self.alpha_tge_parser is not None:
+                await self.alpha_tge_parser.process_response(
+                    request_url, payload, notify=self._baseline_done
+                )
         except Exception:
             logger.exception("Could not persist PancakeSwap response")
 
