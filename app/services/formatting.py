@@ -29,3 +29,20 @@ def change(value: object) -> str:
         return "N/A"
     arrow = "▲" if number > 0 else "▼" if number < 0 else "—"
     return f"{arrow} {number:+.2f}%"
+
+
+from datetime import datetime, timezone
+
+
+def utc_time(value: str | None, detailed: bool = False) -> str:
+    if not value:
+        return "N/A"
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        parsed = parsed.astimezone(timezone.utc)
+        pattern = "%Y-%m-%d %H:%M:%S UTC" if detailed else "%d %b %Y · %H:%M UTC"
+        return parsed.strftime(pattern)
+    except ValueError:
+        return value
