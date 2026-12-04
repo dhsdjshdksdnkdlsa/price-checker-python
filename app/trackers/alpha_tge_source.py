@@ -60,7 +60,7 @@ def _contains_address(value):
 def _decimal(value):
     if value in (None, ""):
         return None
-    match = re.search(r"[0-9][0-9,]*(?:\\.[0-9]+)?", str(value))
+    match = re.search(r"[0-9][0-9,]*(?:\.[0-9]+)?", str(value))
     if not match:
         return None
     try:
@@ -92,17 +92,20 @@ def _time(value):
 
 
 def _status(value, start, end):
-    text = str(value or "").lower()
-    if any(word in text for word in ("ended", "completed", "closed", "finished")):
-        return "ended"
-    if any(word in text for word in ("live", "active", "started", "ongoing")):
-        return "active"
+    # Verified schedule timestamps take precedence over potentially stale API status text.
     now = datetime.now(UTC)
     start_dt = datetime.fromisoformat(start) if start else None
     end_dt = datetime.fromisoformat(end) if end else None
     if end_dt and now >= end_dt:
         return "ended"
     if start_dt and now >= start_dt:
+        return "active"
+    if start_dt:
+        return "upcoming"
+    text = str(value or "").lower()
+    if any(word in text for word in ("ended", "completed", "closed", "finished")):
+        return "ended"
+    if any(word in text for word in ("live", "active", "started", "ongoing")):
         return "active"
     return "upcoming"
 
@@ -157,12 +160,17 @@ class AlphaTgeCampaignParser:
 
             loop_time = asyncio.get_running_loop().time()
             if self._bnb_usd is None or loop_time - self._bnb_checked_at >= 30:
-                snapshot = await self.market_service.spot("BNB")
-                self._bnb_usd = (
-                    Decimal(str(snapshot.price))
-                    if snapshot is not None and snapshot.price is not None
-                    else None
-                )
+                try:
+                    snapshot = await self.market_service.spot("BNB")
+                    self._bnb_usd = (
+                        Decimal(str(snapshot.price))
+                        if snapshot is not None and snapshot.price is not None
+                        else None
+                    )
+                except Exception:
+                    # Price enrichment is optional; never lose a verified campaign
+                    # because a market-data provider is temporarily unavailable.
+                    self._bnb_usd = None
                 self._bnb_checked_at = loop_time
             tge = TGE(
                 token=token,
