@@ -1,5 +1,6 @@
 import json
 import re
+from urllib.parse import urlparse
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -113,8 +114,11 @@ class BinanceWalletCampaignParser:
         for row in _walk(payload):
             raw = json.dumps(row, ensure_ascii=False, default=str).lower()
             page_path = page_url.lower()
+            page_host = urlparse(page_url).netloc.lower()
+            is_preaccess_portal = page_host == "pi.pancakeswap.finance"
             associated = (
-                "pre-access" in page_path or "preaccess" in page_path
+                is_preaccess_portal
+                or "pre-access" in page_path or "preaccess" in page_path
                 or "binance wallet" in raw or "alpha points" in raw
                 or "trencher badge" in raw
             )
@@ -130,7 +134,7 @@ class BinanceWalletCampaignParser:
             elif "PRETGE" in campaign_type_raw:
                 campaign_type_raw = "PRE-TGE"
             if not campaign_type_raw and (
-                "pre-access" in page_path or "preaccess" in page_path
+                is_preaccess_portal or "pre-access" in page_path or "preaccess" in page_path
             ):
                 campaign_type_raw = "PRE-ACCESS"
             campaign_type = next(
