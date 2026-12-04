@@ -51,6 +51,7 @@ class AlphaAirdropLifecycle:
         previous_record = await self.campaigns.get(TRACKER, campaign_id)
         previous = previous_record.get("payload") if previous_record else None
         previous_status = previous_record.get("status") if previous_record else None
+        postponed_update_already_sent = bool(previous and previous.get("postponed_time_notified"))
         payload = {
             "campaign_id": campaign_id,
             "token": item.token,
@@ -92,7 +93,11 @@ class AlphaAirdropLifecycle:
         if not ready:
             return False
 
-        if previous_status == "postponed" and notify:
+        if previous_status == "postponed":
+            payload["postponed_time_notified"] = True
+            await self.database.save_campaign(TRACKER, campaign_id, status, True, payload)
+            if not notify:
+                return True
             message = render_postponed_time_update(item)
             for chat_id in await self.database.get_subscribers():
                 if await self.deliveries.get(TRACKER, campaign_id, chat_id, "postponed_time"):
@@ -106,7 +111,7 @@ class AlphaAirdropLifecycle:
                     logger.exception("Alpha postponed start-time update failed")
             return True
 
-        if notify:
+        if notify and not postponed_update_already_sent:
             message = render_detection(item)
             for chat_id in await self.database.get_subscribers():
                 delivery = await self.deliveries.get(TRACKER, campaign_id, chat_id, "detection")
@@ -120,7 +125,7 @@ class AlphaAirdropLifecycle:
                 except Exception:
                     logger.exception("Alpha airdrop detection send failed for %s", campaign_id)
 
-        if notify:
+        if notify and not postponed_update_already_sent:
             contract_message = render_token_detected(item)
             if contract_message is not None:
                 event_name = f"contract:{item.contract.lower()}"
