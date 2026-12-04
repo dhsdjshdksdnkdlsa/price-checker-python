@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS campaigns (
 );
 CREATE INDEX IF NOT EXISTS idx_campaigns_active
 ON campaigns(tracker, status, verified);
+CREATE TABLE IF NOT EXISTS source_responses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL,
+    request_url TEXT NOT NULL,
+    payload_hash TEXT NOT NULL UNIQUE,
+    payload TEXT NOT NULL,
+    captured_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_source_responses_source
+ON source_responses(source, captured_at);
 """
 
 
@@ -163,6 +173,18 @@ class Database:
                  json.dumps(payload, separators=(",", ":"), default=str)),
             )
             await db.commit()
+
+    async def save_source_response(self, source: str, request_url: str,
+                                   payload_hash: str, payload: dict) -> bool:
+        async with await self.connect() as db:
+            cursor = await db.execute(
+                """INSERT OR IGNORE INTO source_responses
+                   (source,request_url,payload_hash,payload) VALUES(?,?,?,?)""",
+                (source, request_url, payload_hash,
+                 json.dumps(payload, separators=(",", ":"), default=str)),
+            )
+            await db.commit()
+            return cursor.rowcount > 0
 
     async def get_active_campaigns(self, tracker: str) -> list[dict]:
         async with await self.connect() as db:
