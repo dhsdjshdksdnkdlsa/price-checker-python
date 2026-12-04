@@ -24,6 +24,37 @@ class AlertService:
             cursor = await db.execute("SELECT * FROM price_alerts WHERE is_active=1")
             return [dict(row) for row in await cursor.fetchall()]
 
+
+    async def active(self, chat_id: int | None = None) -> list[dict]:
+        query = "SELECT * FROM price_alerts WHERE is_active=1"
+        params: tuple = ()
+        if chat_id is not None:
+            query += " AND chat_id=?"
+            params = (chat_id,)
+        query += " ORDER BY id"
+        async with await self.database.connect() as db:
+            cursor = await db.execute(query, params)
+            return [dict(row) for row in await cursor.fetchall()]
+
+    async def delete_all(self, chat_id: int) -> int:
+        async with await self.database.connect() as db:
+            cursor = await db.execute(
+                "UPDATE price_alerts SET is_active=0 WHERE chat_id=? AND is_active=1",
+                (chat_id,),
+            )
+            await db.commit()
+            return int(cursor.rowcount)
+
+    async def delete_symbol(self, chat_id: int, symbol: str) -> int:
+        async with await self.database.connect() as db:
+            cursor = await db.execute(
+                """UPDATE price_alerts SET is_active=0
+                   WHERE chat_id=? AND upper(symbol)=? AND is_active=1""",
+                (chat_id, symbol.upper()),
+            )
+            await db.commit()
+            return int(cursor.rowcount)
+
     async def mark_triggered(self, alert_id: int) -> None:
         async with await self.database.connect() as db:
             await db.execute(
