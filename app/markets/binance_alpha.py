@@ -27,8 +27,8 @@ class BinanceAlphaProvider:
                         return [x for x in rows if isinstance(x, dict)]
         return []
 
-    async def _load_tokens(self) -> dict[str, str]:
-        if self._tokens is None:
+    async def _load_tokens(self, force_refresh: bool = False) -> dict[str, str]:
+        if self._tokens is None or force_refresh:
             payload = await self.http.get_json(f"{self.BASE}{self.TOKEN_LIST}")
             tokens: dict[str, str] = {}
             for row in self._find_token_rows(payload):
@@ -36,8 +36,13 @@ class BinanceAlphaProvider:
                 token_id = row.get("alphaId", row.get("tokenId", row.get("id")))
                 if symbol and token_id is not None:
                     tokens[symbol] = str(token_id)
-            self._tokens = tokens
-        return self._tokens
+            if tokens:
+                self._tokens = tokens
+        return self._tokens or {}
+
+    async def refresh_tokens(self) -> dict[str, str]:
+        """Refresh the public Alpha catalogue; retain the last good snapshot on errors."""
+        return await self._load_tokens(force_refresh=True)
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
         token_id = (await self._load_tokens()).get(symbol.upper())
