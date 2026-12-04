@@ -78,6 +78,26 @@ async def bot_membership_changed(update: Update, context: ContextTypes.DEFAULT_T
         await database.deactivate_subscriber(chat.id)
 
 
+async def new_member_welcome(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    change = update.chat_member
+    if change is None or change.chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+        return
+    old_status, new_status = change.old_chat_member.status, change.new_chat_member.status
+    if old_status not in ("left", "kicked") or new_status not in ("member", "administrator", "restricted"):
+        return
+    member = change.new_chat_member.user
+    if member.is_bot:
+        return
+    async with await context.application.bot_data["database"].connect() as db:
+        cursor = await db.execute("SELECT value FROM settings WHERE key='welcome_message'")
+        row = await cursor.fetchone()
+    if row is None:
+        return
+    message = str(row["value"]).replace("{first_name}", member.first_name or "")
+    message = message.replace("{username}", f"@{member.username}" if member.username else "")
+    await context.bot.send_message(chat_id=change.chat.id, text=message)
+
+
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "👋 Price Checker Python is online. Use /myid to see your Telegram ID."
@@ -269,6 +289,9 @@ async def calculator_message(update: Update, context: ContextTypes.DEFAULT_TYPE)
 def register_handlers(application: Application) -> None:
     application.add_handler(ChatMemberHandler(
         bot_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER
+    ))
+    application.add_handler(ChatMemberHandler(
+        new_member_welcome, ChatMemberHandler.CHAT_MEMBER
     ))
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("myid", myid_command))
