@@ -57,16 +57,20 @@ class BinanceAlphaProvider:
         candles = candles_payload.get("data", candles_payload)
         if not isinstance(candles, list) or not candles:
             return None
-        latest = candles[0]
-        open_price = float(latest[1])
+        latest = candles[-1]
+        previous = candles[-2] if len(candles) > 1 else latest
         price = float(ticker["lastPrice"])
-        quote_volume = float(ticker.get("quoteVolume", 0) or 0)
+        previous_close = float(previous[4])
+        change_1h = (
+            (price - previous_close) / previous_close * 100
+            if previous_close else None
+        )
         volume_1h = float(latest[7]) if len(latest) > 7 else None
         return MarketSnapshot(
-            symbol=symbol.upper(), price=price, volume_24h=quote_volume,
+            symbol=symbol.upper(), price=price,
+            volume_24h=float(ticker.get("quoteVolume", 0) or 0),
             volume_1h=volume_1h, high_24h=float(ticker["highPrice"]),
             low_24h=float(ticker["lowPrice"]),
             change_24h=float(ticker["priceChangePercent"]),
-            change_1h=((price-open_price)/open_price*100) if open_price else None,
-            source="Binance Alpha",
+            change_1h=change_1h, source="Binance Alpha",
         )
