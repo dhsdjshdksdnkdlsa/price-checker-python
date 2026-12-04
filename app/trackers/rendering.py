@@ -1,3 +1,4 @@
+import html
 from datetime import datetime
 from decimal import Decimal
 
@@ -165,13 +166,13 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
     lines = [
         "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "",
         "━━━━━━━━━━━━━━━━━━━", "",
-        f"📛 Name: {campaign.name}",
-        f"💰 𝗥𝗲𝘄𝗮𝗿𝗱 𝗣𝗼𝗼𝗹: {campaign.reward_pool or 'N/A'}",
-        f"🎯 𝗔𝗹𝗽𝗵𝗮 𝗣𝗼𝗶𝗻𝘁𝘀: {campaign.alpha_points or 'N/A'}",
-        f"💵 Cost: {campaign.cost or 'N/A'}", "",
+        f"📛 Name: {html.escape(campaign.name)}",
+        f"💰 𝗥𝗲𝘄𝗮𝗿𝗱 𝗣𝗼𝗼𝗹: {html.escape(campaign.reward_pool or 'N/A')}",
+        f"🎯 𝗔𝗹𝗽𝗵𝗮 𝗣𝗼𝗶𝗻𝘁𝘀: {html.escape(campaign.alpha_points or 'N/A')}",
+        f"💵 Cost: {html.escape(campaign.cost or 'N/A')}", "",
         "📋 𝗧𝗔𝗦𝗞𝗦:", "",
     ]
-    lines.extend(campaign.tasks)
+    lines.extend(html.escape(task) for task in campaign.tasks)
     for group in campaign.reward_groups:
         winner_count = group.winner_count if group.winner_count is not None else group.slots
         per_winner = group.reward_per_slot
@@ -180,7 +181,7 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
             if per_winner is not None and winner_count is not None else None
         )
         reward_label = "Estimated Reward" if group.random_winners else "Reward"
-        reward_line = f"🎁 {reward_label}: {_fmt(per_winner, 6)} {group.reward_currency}"
+        reward_line = f"🎁 {reward_label}: {_fmt(per_winner, 6)} {html.escape(group.reward_currency)}"
         if per_winner is not None and group.reward_currency.upper() == "USDC":
             usd_value = (
                 f"${_fmt(per_winner * campaign.usdc_usd, 2)}"
@@ -188,9 +189,9 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
             )
             reward_line += f" (~{usd_value})"
         lines += [
-            "", f"💎 𝗥𝗲𝘄𝗮𝗿𝗱 𝗱𝗲𝘁𝗮𝗶𝗹𝘀 ({', '.join(group.task_names)})", "",
+            "", f"💎 𝗥𝗲𝘄𝗮𝗿𝗱 𝗱𝗲𝘁𝗮𝗶𝗹𝘀 ({', '.join(html.escape(name) for name in group.task_names)})", "",
             f"🎟 Slots: {group.slots if group.slots is not None else 'N/A'}",
-            reward_line if per_winner is not None else f"🎁 Reward: N/A {group.reward_currency}",
+            reward_line if per_winner is not None else f"🎁 Reward: N/A {html.escape(group.reward_currency)}",
             (f"🧮 Total allocated: {_fmt(total_allocated, 6)} {group.reward_currency}"
              if total_allocated is not None else "🧮 Total allocated: N/A"),
             f"🎲 Random-winner estimate: {'Yes' if group.random_winners else 'No'}",
