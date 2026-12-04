@@ -19,9 +19,7 @@ CREATE TABLE IF NOT EXISTS price_alerts (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     triggered_at TEXT
 );
-
-CREATE INDEX IF NOT EXISTS idx_price_alerts_active
-ON price_alerts(is_active, symbol);
+CREATE INDEX IF NOT EXISTS idx_price_alerts_active ON price_alerts(is_active, symbol);
 
 CREATE TABLE IF NOT EXISTS notification_dedup (
     dedup_key TEXT PRIMARY KEY,
@@ -50,6 +48,19 @@ CREATE TABLE IF NOT EXISTS announcement_subscribers (
     added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS chain_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    watched_address TEXT NOT NULL,
+    tx_hash TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    block_number INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    observed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(watched_address, tx_hash, event_type)
+);
+CREATE INDEX IF NOT EXISTS idx_chain_events_address_block
+ON chain_events(watched_address, block_number);
 """
 
 
@@ -95,3 +106,27 @@ class Database:
                 "SELECT chat_id FROM announcement_subscribers WHERE is_active=1"
             )
             return [int(row["chat_id"]) for row in await cursor.fetchall()]
+
+    async def get_scanner_cursor(self, name: str) -> tuple[int | None, bool]:
+        async with await self.connect() as db:
+            cursor = await db.execute(
+                "SELECT cursor,baseline_complete FROM scanner_state WHERE scanner_name=?",
+                (name,),
+            )
+            row = await cursor.fetchone()
+            if row is None:
+                return None, False
+            return (int(row["cursor"]) if row["cursor"] else None,
+                    bool(row["baseline_complete"]))
+
+    async def set_scanner_cursor(self, name: str, cursor_value: int,
+                                 baseline_complete: bool = True) -> None:
+        async with await self.connect() as db:
+            await db.execute(
+                """INSERT INTO scanner_state(scanner_name,cursor,baseline_complete)
+                   VALUES(?,?,?)
+                   ON CONFLICT(scanner_name) DO UPDATE SET cursor=excluded.cursor,
+                   baseline_complete=excluded.baseline_complete,updated_at=CURRENT_TIMESTAMP""",
+                (name, str(cursor_value), int(baseline_complete)),
+            )
+            await db.commit()
