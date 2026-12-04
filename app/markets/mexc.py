@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class MEXCSpotProvider:
@@ -9,7 +10,8 @@ class MEXCSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}USDT"
+        symbol, quote = split_pair(symbol)
+        pair = f"{symbol}{quote}"
         try:
             ticker = await self.http.get_json(
                 f"{self.BASE}/api/v3/ticker/24hr", params={"symbol": pair}
@@ -30,6 +32,7 @@ class MEXCSpotProvider:
                 change_24h=float(ticker["priceChangePercent"]),
                 change_1h=((price - open_price) / open_price * 100) if open_price else None,
                 source="MEXC",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
