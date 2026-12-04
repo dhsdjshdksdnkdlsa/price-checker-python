@@ -28,7 +28,7 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
     lifecycle = AlphaTgeLifecycle(database, bot)
     await lifecycle.initialize()
     tge = TGE(
-        token="SAMPLE", contract="0xabc", offering=Decimal("100000"),
+        token="SAMPLE", contract="0x" + "a" * 40, offering=Decimal("100000"),
         target_bnb=Decimal("100"), raised_bnb=Decimal("0"),
         user_cap_bnb=Decimal("5"), token_price_bnb=Decimal("0.001"),
         bnb_usd=Decimal("600"), participants=10, slots=1000,
