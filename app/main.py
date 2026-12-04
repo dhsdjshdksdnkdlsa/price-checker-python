@@ -62,7 +62,9 @@ async def post_init(application: Application) -> None:
     )
     manager.register(
         "pancakeswap-frontend-network",
-        PancakeSwapFrontendMonitor(database).run,
+        PancakeSwapFrontendMonitor(
+            database, tge_lifecycle=tge_lifecycle, market_service=market_service
+        ).run,
     )
     manager.register("alpha-airdrop-reminders", airdrop_lifecycle.run_reminder_loop)
     await manager.start()
