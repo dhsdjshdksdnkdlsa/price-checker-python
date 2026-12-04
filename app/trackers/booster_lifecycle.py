@@ -134,7 +134,7 @@ class BoosterLifecycle:
                     disable_web_page_preview=True,
                 )
                 await self.deliveries.save(
-                    TRACKER, campaign_id, chat_id, sent.message_id, "new_live"
+                    TRACKER, campaign_id, chat_id, sent.message_id, "new_campaign"
                 )
             except Exception:
                 logger.exception("New Booster Campaign notification failed for %s", campaign_id)
