@@ -48,6 +48,9 @@ async def test_airdrop_lifecycle_requires_verified_fields_and_edits_reminder(tmp
 
     incomplete = AlphaAirdrop(token="SAMPLE", network="BNB Chain")
     assert not await lifecycle.ingest("campaign-1", incomplete)
+    invalid_contract = complete_item(start)
+    invalid_contract.contract = "0xabc"
+    assert not await lifecycle.ingest("campaign-invalid-contract", invalid_contract)
     assert bot.sent == []
 
     item = complete_item(start)
@@ -111,6 +114,8 @@ async def test_postponed_airdrop_sends_unknown_then_verified_start_update(tmp_pa
     assert ("📄 Contract: 0x" + "a" * 40) in bot.sent[0]["text"]
 
     verified = complete_item(datetime.now(UTC) + timedelta(hours=2))
+    assert await lifecycle.ingest("campaign-postponed", verified, status="upcoming")
+    assert len(bot.sent) == 2
     assert await lifecycle.ingest("campaign-postponed", verified, status="upcoming")
     assert len(bot.sent) == 2
     assert bot.sent[1]["text"].startswith("⏸️ ALPHA AIRDROP")
