@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 class MarketService:
     def __init__(self, coinmarketcap_api_key: str = "") -> None:
-        self.http = HttpClient()
+        self.http = HttpClient(timeout=5.0, max_attempts=2)
         self.coingecko = CoinGeckoProvider(self.http)
         self.coinmarketcap = CoinMarketCapProvider(self.http, coinmarketcap_api_key)
         self.coinpaprika = CoinPaprikaProvider(self.http)
