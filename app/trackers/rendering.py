@@ -108,7 +108,7 @@ def render_tge_started(tge: TGE) -> str:
         f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
     ]
     if not over:
-        lines.append(f"🎟️ Slots: {tge.slots if tge.slots is not None else 'N/A'}")
+        lines.append(f"🎟️ Slots: {_fmt(tge.slots, 0)}")
     else:
         lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
     lines += [
