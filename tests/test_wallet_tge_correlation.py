@@ -57,7 +57,7 @@ async def test_pre_access_tge_is_stored_separately_and_correlated(tmp_path) -> N
     }
     count = await parser.process_response(
         "https://api.pancakeswap.finance/campaigns",
-        "https://pancakeswap.finance/pre-access/example",
+        "https://pi.pancakeswap.finance/?campaignId=wallet-tge-1",
         payload,
         notify=False,
     )
