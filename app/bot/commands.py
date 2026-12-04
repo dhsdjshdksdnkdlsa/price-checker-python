@@ -170,7 +170,10 @@ async def _market_command(update: Update, context: ContextTypes.DEFAULT_TYPE, ki
     try:
         from app.markets.pairs import split_pair
 
-        base, quote = split_pair(raw_pair)
+        resolved = None
+        if kind == "coin" and len(pair_args) == 1:
+            resolved = await context.application.bot_data["database"].resolve_market_pair(raw_pair)
+        base, quote = resolved or split_pair(raw_pair)
     except ValueError as exc:
         await update.effective_message.reply_text(f"⚠️ {exc}")
         return
