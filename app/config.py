@@ -13,9 +13,7 @@ class Settings(BaseSettings):
 
     telegram_bot_token: str = Field(
         default="",
-        validation_alias=AliasChoices(
-            "TELEGRAM_BOT_TOKEN", "BOT_TOKEN", "TELEGRAM_TOKEN", "TOKEN"
-        ),
+        validation_alias=AliasChoices("TELEGRAM_BOT_TOKEN", "BOT_TOKEN", "TELEGRAM_TOKEN", "TOKEN"),
     )
     telegram_admin_ids: str = Field(default="", alias="TELEGRAM_ADMIN_IDS")
     app_env: str = Field(default="development", alias="APP_ENV")
