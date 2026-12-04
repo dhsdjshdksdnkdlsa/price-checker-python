@@ -192,7 +192,7 @@ class MarketListingScanner:
                         row.get("id"), row.get("base_currency"), row.get("quote_currency")
                     )
             elif exchange == "htx":
-                if row.get("state") in (1, "1"):
+                if str(row.get("state", "")).lower() in ("online", "1"):
                     item = self._make(
                         row.get("symbol"), row.get("base-currency"), row.get("quote-currency")
                     )
@@ -227,7 +227,11 @@ class MarketListingScanner:
     async def _scan_alpha(self):
         try:
             tokens = await self.markets.alpha_provider.refresh_tokens()
-            listings = [self._make(symbol, symbol, "USDT") for symbol in tokens]
+            listings = [
+                item
+                for symbol in tokens
+                if (item := self._make(symbol, symbol, "USDT")) is not None
+            ]
             await self.database.save_market_listings("binance_alpha", "alpha", listings)
             logger.info("Refreshed Binance Alpha catalogue: %d tokens", len(listings))
         except asyncio.CancelledError:
