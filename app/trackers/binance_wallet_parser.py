@@ -107,7 +107,7 @@ class BinanceWalletCampaignParser:
         self._bnb_price_checked_at = 0.0
 
     async def process_response(self, response_url: str, page_url: str,
-                               payload: object) -> int:
+                               payload: object, notify: bool = True) -> int:
         saved = 0
         processed_ids: set[str] = set()
         for row in _walk(payload):
@@ -213,5 +213,5 @@ class BinanceWalletCampaignParser:
                     required_points=_integer(campaign.points),
                     cost=_decimal(values["cost"]),
                 )
-                await self.tge_lifecycle.ingest(campaign_id, tge, status)
+                await self.tge_lifecycle.ingest(campaign_id, tge, status, notify=notify)
         return saved
