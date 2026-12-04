@@ -1,5 +1,7 @@
 # Price Checker Python
 
+[![Deploy to FadeHost](https://fadehost.com/deploy-button.svg)](https://laplace.fadehost.com/register?intent=bot&repo=https://github.com/fahdi756/price-checker-python)
+
 Independent Python 3.12 Telegram bot. This repository is separate from the existing Java Paper plugin and does not modify that project.
 
 ## Implemented modules
@@ -52,10 +54,16 @@ Never commit .env, Telegram tokens, RPC credentials or API keys.
 
 Calculator expressions can be sent as ordinary messages. There is no /calc, /lastairdrop or /lasttge command, and no announcement-history dump command.
 
+## FadeHost deployment
+
+This repository can be deployed as a Python Telegram bot from FadeHost. Connect the private GitHub repository when prompted. Set the start command to `python -m app`. Select Python 3.12 (the project targets Python 3.12). FadeHost supplies the Telegram bot token to bot deployments as `BOT_TOKEN`; the application accepts that name as well as `TELEGRAM_BOT_TOKEN`, `TELEGRAM_TOKEN` and `TOKEN`. Add `BSC_RPC_URL` and `BSCSCAN_API_KEY` as environment variables in the FadeHost app settings. Leave `BSC_WSS_URL` empty if you do not have a paid WebSocket endpoint. Never put credentials in GitHub files or chat.
+
+The PancakeSwap browser monitor uses Playwright Chromium. Configure the FadeHost build command as `playwright install --with-deps chromium` if the browser is not present in the runtime image. The bot also runs blockchain and market scanners, so choose a plan with enough memory for these background tasks; the smallest free tier may be too constrained for the full workload.
+
 ## Configuration
 
-- TELEGRAM_BOT_TOKEN is required.
-- TELEGRAM_TELEGRAM_ADMIN_IDS controls admin-only welcome configuration.
+- TELEGRAM_BOT_TOKEN (or FadeHost-provided BOT_TOKEN) is required.
+- TELEGRAM_ADMIN_IDS controls admin-only welcome configuration.
 - BSC_RPC_URL and BSCSCAN_API_KEY enable BSC history and deposit monitoring. BSC_WSS_URL is optional and enables new-block WebSocket wakeups.
 - COINMARKETCAP_API_KEY is optional; CoinGecko and CoinPaprika are fallback global data sources.
 - DATABASE_PATH controls the SQLite database file.
