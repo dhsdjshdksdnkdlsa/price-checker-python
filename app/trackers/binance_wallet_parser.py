@@ -210,6 +210,10 @@ class BinanceWalletCampaignParser:
                 url=str(values["url"] or page_url),
             )
             tge_mode = str(values["tge_mode"] or "").upper().replace("_", " ")
+            if "OVERSUBSCRIBED" in tge_mode:
+                tge_mode = "OVERSUBSCRIBED"
+            elif "FSFC" in tge_mode:
+                tge_mode = "FSFC"
             verified = _verified_wallet_campaign(campaign, tge_mode)
             status = _status(row.get("status"), start, end)
             data = {
