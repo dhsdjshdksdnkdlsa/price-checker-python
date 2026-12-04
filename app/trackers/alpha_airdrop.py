@@ -10,6 +10,7 @@ from app.services.formatting import utc_time
 REQUIRED_FIELDS = (
     "token",
     "network",
+    "contract",
     "required_points",
     "cost",
     "campaign_type",
@@ -40,6 +41,8 @@ class AlphaAirdrop:
             return False
         if str(self.campaign_type).upper() not in {"FSFC", "PRIORITY"}:
             return False
+        if not re.fullmatch(r"0x[a-fA-F0-9]{40}", str(self.contract or "")):
+            return False
         try:
             points = int(str(self.required_points).replace(",", ""))
             slots = int(str(self.total_slots).replace(",", ""))
@@ -54,7 +57,7 @@ class AlphaAirdrop:
 def _campaign_details(item: AlphaAirdrop) -> str:
     return (
         f"🪙 Token: {item.token}\n🌐 Network: {item.network}\n"
-        f"🎯 Required Alpha Points: {item.required_points}\n💰 Cost: {item.cost}\n"
+        f"📄 Contract: {item.contract}\n🎯 Required Alpha Points: {item.required_points}\n💰 Cost: {item.cost}\n"
         f"📋 Type: {item.campaign_type}\n🎟 Total Slots: {item.total_slots}\n"
         f"⏰ Airdrop Start: {utc_time(item.start_utc)}"
     )
@@ -115,7 +118,8 @@ def render_points_reduced(
 ) -> str:
     return (
         "⏸️ AIRDROP points decreased\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"🪙 Token: {item.token or 'N/A'}\n📉 Points reduce: {reduction}\n"
+        f"🪙 Token: {item.token or 'N/A'}\n🌐 Network: {item.network or 'N/A'}\n"
+        f"📄 Contract: {item.contract or 'N/A'}\n📉 Points reduce: {reduction}\n"
         f"🎯 New points requirements: {new_points}\n💰 Cost: {item.cost or 'N/A'}\n"
         f"⏰ Time: {timestamp_utc}"
     )
@@ -125,7 +129,8 @@ def render_active(item: AlphaAirdrop) -> str:
     claimed = item.claimed_percent if item.claimed_percent is not None else "N/A"
     return (
         "🔍 ALPHA Airdrop\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"🪙 Token: {item.token or 'N/A'}\n📄 Contract: {item.contract or 'N/A'}\n"
+        f"🪙 Token: {item.token or 'N/A'}\n🌐 Network: {item.network or 'N/A'}\n"
+        f"📄 Contract: {item.contract or 'N/A'}\n"
         f"🎯 Points Requirements: {item.required_points or 'N/A'}\n"
         f"💰 Cost: {item.cost or 'N/A'}\n📊 Claimed: {claimed}%"
     )
@@ -137,5 +142,6 @@ def render_token_detected(item: AlphaAirdrop) -> str | None:
     return (
         "🔍 ALPHA TOKEN DETECTED\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
         f"🪙 Token: {html.escape(item.token or 'N/A')}\n"
+        f"🌐 Network: {html.escape(item.network or 'N/A')}\n"
         f"📄 Contract: <code>{html.escape(item.contract)}</code>"
     )
