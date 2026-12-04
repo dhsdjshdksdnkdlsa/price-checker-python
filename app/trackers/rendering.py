@@ -180,7 +180,8 @@ def render_tge_ended(tge: TGE) -> str:
                 f"🔄 Refund: {_fmt(returned, 6)} BNB",
                 "",
             ]
-    lines += [f"💹 BNB Price: {_usd(Decimal("1"), tge.bnb_usd)}", "", "━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {utc_time(tge.end_utc)}"]
+    bnb_price_usd = _usd(Decimal("1"), tge.bnb_usd)
+    lines += [f"💹 BNB Price: {bnb_price_usd}", "", "━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {utc_time(tge.end_utc)}"]
     return "\n".join(lines)
 
 
