@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class GateIOFuturesProvider:
@@ -9,7 +10,10 @@ class GateIOFuturesProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        contract = f"{symbol.upper()}_USDT"
+        symbol, quote = split_pair(symbol)
+        if quote != "USDT":
+            return None
+        contract = f"{symbol}_{quote}"
         try:
             rows = await self.http.get_json(
                 f"{self.BASE}/futures/usdt/tickers", params={"contract": contract}
@@ -24,6 +28,7 @@ class GateIOFuturesProvider:
                 change_24h=float(item["change_percentage"]),
                 source="Gate.io USDT Perpetual",
                 market_type="perpetual",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
