@@ -104,7 +104,9 @@ class AlphaAirdropLifecycle:
 
     async def check_reminders(self, now: datetime | None = None) -> None:
         current = now or datetime.now(timezone.utc)
-        for payload in await self.database.get_active_campaigns(TRACKER):
+        for record in await self.campaigns.list_verified(TRACKER, ("upcoming", "active")):
+            payload = record["payload"]
+            payload["campaign_id"] = record["campaign_id"]
             item = AlphaAirdrop(**{
                 key: payload.get(key) for key in (
                     "token", "network", "required_points", "cost", "campaign_type",
