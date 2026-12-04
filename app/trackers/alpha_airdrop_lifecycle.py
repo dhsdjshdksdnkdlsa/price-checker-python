@@ -186,7 +186,10 @@ class AlphaAirdropLifecycle:
                 continue
             if delivery.get("completed"):
                 continue
-            if delivery.get("last_percent") is not None and percent == delivery["last_percent"]:
+            if (
+                not completed and delivery.get("last_percent") is not None
+                and percent == delivery["last_percent"]
+            ):
                 continue
             try:
                 await self.bot.edit_message_text(
