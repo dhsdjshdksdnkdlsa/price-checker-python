@@ -106,6 +106,65 @@ class BoosterLifecycle:
     async def initialize(self) -> None:
         await self.deliveries.initialize()
 
+    async def refresh_time_status(self, now: datetime | None = None) -> None:
+        current = now or datetime.now(UTC)
+        records = await self.campaigns.list_verified(TRACKER, ("upcoming", "active"))
+        for record in records:
+            payload = record["payload"]
+            try:
+                start = datetime.fromisoformat(payload["starts_utc"].replace("Z", "+00:00"))
+                end = datetime.fromisoformat(payload["ends_utc"].replace("Z", "+00:00"))
+                if start.tzinfo is None:
+                    start = start.replace(tzinfo=UTC)
+                if end.tzinfo is None:
+                    end = end.replace(tzinfo=UTC)
+            except (KeyError, TypeError, ValueError):
+                continue
+            next_status = "ended" if current >= end else "active" if current >= start else "upcoming"
+            if next_status == record["status"]:
+                continue
+            groups = [
+                RewardGroup(
+                    task_names=group.get("task_names", []),
+                    reward_pool=Decimal(group["reward_pool"])
+                    if group.get("reward_pool") is not None
+                    else None,
+                    slots=group.get("slots"),
+                    reward_currency=group.get("reward_currency", "USDC"),
+                    winner_count=group.get("winner_count"),
+                    random_winners=bool(group.get("random_winners", False)),
+                    tier_label=group.get("tier_label"),
+                    eligibility=group.get("eligibility"),
+                )
+                for group in payload.get("reward_groups", [])
+            ]
+            campaign = BoosterCampaign(
+                name=payload.get("name", "N/A"),
+                reward_pool=payload.get("reward_pool_display"),
+                alpha_points=payload.get("alpha_points"),
+                cost=payload.get("cost"),
+                tasks=payload.get("tasks", []),
+                reward_groups=groups,
+                starts_utc=payload.get("starts_utc"),
+                ends_utc=payload.get("ends_utc"),
+                url=payload.get("url"),
+                live_verified=True,
+                usdc_usd=Decimal(payload["usdc_usd"])
+                if payload.get("usdc_usd") is not None
+                else None,
+            )
+            await self.ingest(record["campaign_id"], campaign, next_status, notify=True)
+
+    async def run_time_status_loop(self, interval_seconds: int = 5) -> None:
+        while True:
+            try:
+                await self.refresh_time_status()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Binance Booster live time tracker failed")
+            await asyncio.sleep(max(5, interval_seconds))
+
     async def ingest(
         self, campaign_id: str, campaign: BoosterCampaign, status: str, notify: bool = True
     ) -> bool:
