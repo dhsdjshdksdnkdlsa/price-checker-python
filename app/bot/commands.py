@@ -297,6 +297,66 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     )
 
 
+async def alerts_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat = update.effective_chat
+    if chat is None:
+        return
+    rows = await AlertService(context.application.bot_data["database"]).active(chat_id=chat.id)
+    if not rows:
+        await update.effective_message.reply_text("🔕 No active price alerts in this chat.")
+        return
+    lines = ["🔔 ACTIVE PRICE ALERTS", ""]
+    for row in rows:
+        direction = "ABOVE" if row["direction"] == "above" else "BELOW"
+        lines.append(
+            f"#{row['id']}  {row['symbol']}  {direction} "
+            f"{float(row['target_price']):g} USDT"
+        )
+    # Keep each Telegram message comfortably below Telegram's message limit.
+    chunk = ""
+    for line in lines:
+        candidate = f"{chunk}\n{line}" if chunk else line
+        if len(candidate) > 3500:
+            await update.effective_message.reply_text(chunk)
+            chunk = line
+        else:
+            chunk = candidate
+    if chunk:
+        await update.effective_message.reply_text(chunk)
+
+
+async def delalerts_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat = update.effective_chat
+    if chat is None:
+        return
+    count = await AlertService(context.application.bot_data["database"]).delete_all(chat.id)
+    if count:
+        await update.effective_message.reply_text(f"🗑️ Deleted {count} active price alert(s) in this chat.")
+    else:
+        await update.effective_message.reply_text("🔕 There are no active price alerts to delete in this chat.")
+
+
+async def delalert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if len(context.args) != 1 or not re.fullmatch(r"[A-Z0-9]{2,20}", context.args[0].upper()):
+        await update.effective_message.reply_text("Usage: /delalert SYMBOL  (example: /delalert BTC)")
+        return
+    chat = update.effective_chat
+    if chat is None:
+        return
+    symbol = context.args[0].upper()
+    count = await AlertService(context.application.bot_data["database"]).delete_symbol(
+        chat.id, symbol
+    )
+    if count:
+        await update.effective_message.reply_text(
+            f"🗑️ Deleted {count} active {symbol} alert(s) in this chat."
+        )
+    else:
+        await update.effective_message.reply_text(
+            f"🔎 No active {symbol} alerts found in this chat."
+        )
+
+
 async def airdrop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     rows = await context.application.bot_data["database"].get_active_campaigns("alpha_airdrop")
     if not rows:
@@ -429,6 +489,9 @@ def register_handlers(application: Application) -> None:
     application.add_handler(CommandHandler("alpha", alpha_command))
     application.add_handler(CommandHandler("prep", prep_command))
     application.add_handler(CommandHandler("alert", alert_command))
+    application.add_handler(CommandHandler("alerts", alerts_command))
+    application.add_handler(CommandHandler("delalerts", delalerts_command))
+    application.add_handler(CommandHandler("delalert", delalert_command))
     application.add_handler(CommandHandler("announcement", announcement_command))
     application.add_handler(CommandHandler("airdrop", airdrop_command))
     application.add_handler(CommandHandler("TGE", tge_command))
