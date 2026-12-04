@@ -168,7 +168,7 @@ async def _market_command(update: Update, context: ContextTypes.DEFAULT_TYPE, ki
             "The bot will not substitute unrelated market data."
         )
         return
-    await update.effective_message.reply_text(render_market(snapshot, quantity))
+    await update.effective_message.reply_text(render_market(snapshot, quantity, include_rank=kind == "coin"))
 
 
 async def coin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
