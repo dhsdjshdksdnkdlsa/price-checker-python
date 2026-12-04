@@ -90,14 +90,16 @@ class BinanceAnnouncementScanner:
                 continue
             rows_with_catalog.extend((row, catalog_id) for row in batch)
 
+        subscribers = await self.database.get_subscribers()
         if not self._baseline_done:
             for row, catalog_id in rows_with_catalog:
                 item = self._article(row, catalog_id)
                 if item:
                     code = str(row.get("code") or row.get("id"))
-                    await self._mark_seen(f"binance:{code}", False)
+                    for chat_id in subscribers:
+                        await self._mark_seen(f"binance:{chat_id}:{code}", False)
             self._baseline_done = True
-            logger.info("Binance announcement baseline established")
+            logger.info("Binance announcement baseline established for %d chats", len(subscribers))
             return
 
         for row, catalog_id in rows_with_catalog:
@@ -105,22 +107,24 @@ class BinanceAnnouncementScanner:
             if item is None:
                 continue
             code = str(row.get("code") or row.get("id"))
-            key = f"binance:{code}"
-            if await self._seen(key):
-                continue
-            text = (
+            message = (
                 f"{announcement_heading(item)}\n\n"
                 f"📌 {item.title}\n"
                 f"🕒 {item.published_at}\n\n"
                 f"🔗 Event: <a href=\"{item.url}\">Open Event</a>"
             )
-            sent = False
-            try:
-                await self.bot.send_message(chat_id=None, text=text, parse_mode="HTML")
-                sent = True
-            except Exception:
-                logger.exception("Binance announcement send failed for %s", code)
-            if sent:
+            for chat_id in subscribers:
+                key = f"binance:{chat_id}:{code}"
+                if await self._seen(key):
+                    continue
+                try:
+                    await self.bot.send_message(
+                        chat_id=chat_id, text=message, parse_mode="HTML",
+                        disable_web_page_preview=True,
+                    )
+                except Exception:
+                    logger.exception("Binance announcement send failed for chat %s", chat_id)
+                    continue
                 await self._mark_seen(key, True)
 
     async def run(self) -> None:
