@@ -88,3 +88,18 @@ async def test_futures_returns_only_selected_exchange_snapshot() -> None:
     result = await service.futures("BTC")
     assert result is futures
     assert result.source == "Binance USDⓈ-M Perpetual"
+
+
+async def test_priority_lookup_is_bounded_by_one_timeout_window() -> None:
+    service = object.__new__(MarketService)
+    preferred = MarketSnapshot(symbol="BTC", price=100, source="Binance")
+    fallback = MarketSnapshot(symbol="BTC", price=101, source="OKX")
+    started = asyncio.get_running_loop().time()
+    result = await service._parallel_priority(
+        [FakeProvider(0.08, preferred), FakeProvider(0.08, fallback)],
+        "BTC",
+        timeout_seconds=0.2,
+    )
+    elapsed = asyncio.get_running_loop().time() - started
+    assert result is preferred
+    assert elapsed < 0.14
