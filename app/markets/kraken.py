@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class KrakenSpotProvider:
@@ -9,8 +10,10 @@ class KrakenSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        base = "XBT" if symbol.upper() == "BTC" else symbol.upper()
-        pair = f"{base}USDT"
+        symbol, quote = split_pair(symbol)
+        base = "XBT" if symbol == "BTC" else symbol
+        quote_code = "USDT" if quote == "USDT" else quote
+        pair = f"{base}{quote_code}"
         try:
             payload = await self.http.get_json(f"{self.BASE}/Ticker", params={"pair": pair})
             results = payload.get("result", {})
@@ -27,6 +30,7 @@ class KrakenSpotProvider:
                 low_24h=float(item["l"][1]),
                 change_24h=((price - opening) / opening * 100) if opening else None,
                 source="Kraken",
+                quote_asset=quote,
             )
         except (KeyError, TypeError, ValueError):
             return None
