@@ -126,3 +126,25 @@ async def test_postponed_airdrop_sends_unknown_then_verified_start_update(tmp_pa
 
     assert await lifecycle.ingest("campaign-postponed", verified, status="upcoming")
     assert len(bot.sent) == 2
+
+
+@pytest.mark.asyncio
+async def test_early_alpha_token_contract_signal_is_deduplicated(tmp_path) -> None:
+    database = Database(str(tmp_path / "alpha-token-signal.sqlite3"))
+    await database.initialize()
+    await database.register_subscriber(-1004, "supergroup", "Alpha group")
+    bot = FakeBot()
+    lifecycle = AlphaAirdropLifecycle(database, bot)
+    await lifecycle.initialize()
+
+    contract = "0x" + "b" * 40
+    assert await lifecycle.notify_token_contract(contract, "EARLY", "BSC")
+    assert len(bot.sent) == 1
+    assert bot.sent[0]["text"].startswith("🔍 ALPHA TOKEN DETECTED")
+    assert "Token: EARLY" in bot.sent[0]["text"]
+    assert "Network: BSC" in bot.sent[0]["text"]
+    assert contract in bot.sent[0]["text"]
+    assert bot.sent[0]["reply_markup"] is not None
+
+    assert await lifecycle.notify_token_contract(contract, "EARLY", "BSC")
+    assert len(bot.sent) == 1
