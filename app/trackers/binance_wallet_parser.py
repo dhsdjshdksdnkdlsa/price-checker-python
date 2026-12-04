@@ -79,8 +79,13 @@ def _status(value: object, start: str | None, end: str | None) -> str:
 
 
 def _decimal(value) -> Decimal | None:
+    if value in (None, ""):
+        return None
+    match = __import__("re").search(r"[0-9][0-9,]*(?:\\.[0-9]+)?", str(value))
+    if not match:
+        return None
     try:
-        return Decimal(str(value)) if value not in (None, "") else None
+        return Decimal(match.group(0).replace(",", ""))
     except Exception:
         return None
 
