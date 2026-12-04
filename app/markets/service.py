@@ -71,16 +71,27 @@ class MarketService:
     async def _parallel_priority(
         self, providers, symbol: str, timeout_seconds: float
     ) -> MarketSnapshot | None:
-        # Strictly query in configured order. Never let a faster fallback beat
-        # a higher-priority exchange that is still responding.
-        for provider in providers:
+        # Query all exchanges concurrently, but choose the first usable result
+        # in the configured priority order. This preserves source priority
+        # while keeping the total wait bounded by one timeout window.
+        async def lookup(provider):
             try:
-                snapshot = await asyncio.wait_for(provider.lookup(symbol), timeout=timeout_seconds)
+                return await asyncio.wait_for(
+                    provider.lookup(symbol), timeout=timeout_seconds
+                )
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
                 logger.warning(
-                    "Market source %s failed for %s: %r", provider.__class__.__name__, symbol, exc
+                    "Market source %s failed for %s: %r",
+                    provider.__class__.__name__,
+                    symbol,
+                    exc,
                 )
-                continue
+                return None
+
+        results = await asyncio.gather(*(lookup(provider) for provider in providers))
+        for snapshot in results:
             if snapshot is not None and snapshot.price is not None:
                 return snapshot
         return None
