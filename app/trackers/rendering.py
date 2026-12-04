@@ -350,8 +350,8 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
     lines += [
         "",
         f"⌛️ Time Left: {countdown(campaign.ends_utc)}",
-        f"⏰ 𝗦𝘁𝗮𝗿𝘁𝘀: {html.escape(utc_time(campaign.starts_utc, detailed=True))}",
-        f"⏳ 𝗘𝗻𝗱𝘀: {html.escape(utc_time(campaign.ends_utc, detailed=True))}",
+        f"⏰ Starts: {html.escape(utc_time(campaign.starts_utc, detailed=True))}",
+        f"⏳ Ends: {html.escape(utc_time(campaign.ends_utc, detailed=True))}",
         "",
         (
             f'🚀 <a href="{html.escape(campaign.url, quote=True)}">Open Booster</a>'
