@@ -8,6 +8,7 @@ from app.trackers.announcements import Announcement, announcement_heading
 from app.trackers.binance_alpha_airdrop_source import (
     parse_alpha_airdrop_article, campaign_status,
 )
+from app.trackers.binance_booster_source import parse_booster_article, booster_status
 
 logger = logging.getLogger(__name__)
 PKT = ZoneInfo("Asia/Karachi")
@@ -18,7 +19,8 @@ CATALOGS = (49, 93)
 
 class BinanceAnnouncementScanner:
     def __init__(self, bot, database, http: HttpClient | None = None,
-                 interval_seconds: int = 5, alpha_lifecycle=None) -> None:
+                 interval_seconds: int = 5, alpha_lifecycle=None,
+                 booster_lifecycle=None, market_service=None) -> None:
         self.bot = bot
         self.database = database
         self.http = http or HttpClient(timeout=10)
@@ -27,7 +29,12 @@ class BinanceAnnouncementScanner:
         self._baseline_done = False
         self._known_subscribers: set[int] = set()
         self.alpha_lifecycle = alpha_lifecycle
+        self.booster_lifecycle = booster_lifecycle
+        self.market_service = market_service
         self._article_checked_at: dict[str, float] = {}
+        self._booster_article_checked_at: dict[str, float] = {}
+        self._usdc_price = None
+        self._usdc_price_checked_at = 0.0
 
     async def _fetch_catalog(self, catalog_id: int) -> list[dict]:
         payload = await self.http.get_json(
@@ -115,6 +122,51 @@ class BinanceAnnouncementScanner:
             except Exception:
                 logger.exception("Could not parse Binance Alpha airdrop article %s", code)
 
+    async def _process_booster_articles(
+        self, rows_with_catalog: list[tuple[dict, int]]
+    ) -> None:
+        if self.booster_lifecycle is None or self.market_service is None:
+            return
+        loop = asyncio.get_running_loop()
+        for row, _catalog_id in rows_with_catalog:
+            title = str(row.get("title") or "")
+            if "booster" not in title.lower():
+                continue
+            code = str(row.get("code") or row.get("id") or "")
+            if not code:
+                continue
+            checked = self._booster_article_checked_at.get(code, 0)
+            if loop.time() - checked < 30:
+                continue
+            self._booster_article_checked_at[code] = loop.time()
+            article = self._article(row, 93)
+            if article is None:
+                continue
+            try:
+                html = await self.http.get_text(
+                    article.url,
+                    headers={"Referer": "https://www.binance.com/en/support/announcement"},
+                )
+                if loop.time() - self._usdc_price_checked_at >= 30 or self._usdc_price is None:
+                    stablecoin = await self.market_service.spot("USDC")
+                    self._usdc_price = stablecoin.price if stablecoin else None
+                    self._usdc_price_checked_at = loop.time()
+                from decimal import Decimal
+                campaign = parse_booster_article(
+                    title, html, article.url,
+                    Decimal(str(self._usdc_price)) if self._usdc_price is not None else None,
+                )
+                if campaign is None:
+                    continue
+                status = booster_status(campaign)
+                if status == "pending":
+                    continue
+                await self.booster_lifecycle.ingest(
+                    code, campaign, status, notify=self._baseline_done
+                )
+            except Exception:
+                logger.exception("Could not parse Binance Booster article %s", code)
+
     async def _seen(self, key: str) -> bool:
         async with await self.database.connect() as db:
             cursor = await db.execute(
@@ -145,6 +197,7 @@ class BinanceAnnouncementScanner:
             rows_with_catalog.extend((row, catalog_id) for row in batch)
 
         await self._process_alpha_airdrop_articles(rows_with_catalog)
+        await self._process_booster_articles(rows_with_catalog)
 
         subscribers = set(await self.database.get_subscribers())
         new_subscribers = subscribers - self._known_subscribers
