@@ -16,12 +16,15 @@ class RewardGroup:
     reward_currency: str = "USDC"
     winner_count: int | None = None
     random_winners: bool = False
+    tier_label: str | None = None
+    eligibility: str | None = None
 
     @property
     def reward_per_slot(self) -> Decimal | None:
-        if self.random_winners and self.winner_count is None:
-            return None
-        denominator = self.winner_count if self.winner_count is not None else self.slots
+        if self.random_winners:
+            denominator = self.winner_count
+        else:
+            denominator = self.slots
         if self.reward_pool is None or denominator is None or denominator <= 0:
             return None
         return reward_per_slot(self.reward_pool, denominator)
