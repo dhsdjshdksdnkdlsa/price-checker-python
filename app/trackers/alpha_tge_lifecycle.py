@@ -194,6 +194,10 @@ class AlphaTgeLifecycle:
             try:
                 start = datetime.fromisoformat(tge.start_utc.replace("Z", "+00:00"))
                 end = datetime.fromisoformat(tge.end_utc.replace("Z", "+00:00"))
+                if start.tzinfo is None:
+                    start = start.replace(tzinfo=UTC)
+                if end.tzinfo is None:
+                    end = end.replace(tzinfo=UTC)
                 start_ts, end_ts = int(start.timestamp()), int(end.timestamp())
             except (AttributeError, TypeError, ValueError):
                 continue
