@@ -27,16 +27,22 @@ class BscScanClient:
             return []
         raise RuntimeError(f"BscScan API response error: {payload.get('message', result)}")
 
+    async def _paged(self, action: str, address: str, start_block: int,
+                     max_pages: int = 10, page_size: int = 1000) -> list[dict]:
+        rows: list[dict] = []
+        for page in range(1, max_pages + 1):
+            batch = await self._request(
+                module="account", action=action, address=address,
+                startblock=str(start_block), endblock="99999999",
+                page=str(page), offset=str(page_size), sort="asc",
+            )
+            rows.extend(batch)
+            if len(batch) < page_size:
+                break
+        return rows
+
     async def normal_transactions(self, address: str, start_block: int = 0) -> list[dict]:
-        return await self._request(
-            module="account", action="txlist", address=address,
-            startblock=str(start_block), endblock="99999999",
-            page="1", offset="100", sort="asc",
-        )
+        return await self._paged("txlist", address, start_block)
 
     async def token_transfers(self, address: str, start_block: int = 0) -> list[dict]:
-        return await self._request(
-            module="account", action="tokentx", address=address,
-            startblock=str(start_block), endblock="99999999",
-            page="1", offset="100", sort="asc",
-        )
+        return await self._paged("tokentx", address, start_block)
