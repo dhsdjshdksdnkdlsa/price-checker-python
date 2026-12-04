@@ -51,7 +51,7 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
 
     assert await lifecycle.ingest("tge-1", tge, "active")
     assert len(bot.sent) == 2
-    assert "TGE STARTED" in bot.sent[1]["text"]
+    assert "Binance Alpha TGE Started" in bot.sent[1]["text"]
 
     await lifecycle.ingest("tge-1", tge, "active")
     assert len(bot.sent) == 2
@@ -135,7 +135,7 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     )
     started = render_tge_started(tge)
     assert started.startswith("🚀 Binance Alpha TGE Started")
-    assert "💎 Total Tokens: 20,000,000" in started
+    assert "💎 Total Tokens: 20M" in started
     assert "⚡️ Type: FSFC" in started
     assert "🎯 Required Alpha Points: 200" in started
     assert "🎟️ Slots: 100,000" in started
