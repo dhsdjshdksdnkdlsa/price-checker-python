@@ -25,10 +25,19 @@ class OKXAnnouncementScanner:
         self._known_subscribers: set[int] = set()
 
     async def _fetch(self) -> list[dict]:
-        payload = await self.http.get_json(API_URL, params={"limit": "20"})
+        payload = await self.http.get_json(API_URL, params={"page": "1"})
         if not isinstance(payload, dict) or payload.get("code") != "0":
             raise RuntimeError("Unexpected OKX announcement API response")
-        return [row for row in payload.get("data", []) if isinstance(row, dict)]
+        rows: list[dict] = []
+        for page in payload.get("data", []):
+            if not isinstance(page, dict):
+                continue
+            details = page.get("details")
+            if isinstance(details, list):
+                rows.extend(row for row in details if isinstance(row, dict))
+            elif page.get("title") and page.get("url"):
+                rows.append(page)
+        return rows
 
     @staticmethod
     def _article(row: dict) -> Announcement | None:
@@ -44,8 +53,10 @@ class OKXAnnouncementScanner:
         except (TypeError, ValueError, OSError):
             published_text = "Time unavailable"
         lowered = title.lower()
+        ann_type = str(row.get("annType") or "").lower()
         campaign = any(
-            word in lowered for word in ("campaign", "promotion", "competition", "rewards")
+            word in lowered or word in ann_type
+            for word in ("campaign", "promotion", "competition", "rewards")
         )
         return Announcement("OKX", title, url, published_text, campaign)
 
@@ -74,7 +85,7 @@ class OKXAnnouncementScanner:
             for row in rows:
                 item = self._article(row)
                 if item:
-                    article_id = str(row.get("pTime") or row.get("url"))
+                    article_id = str(row.get("url") or row.get("pTime"))
                     for chat_id in target_chats:
                         await self._mark_seen(f"okx:{chat_id}:{article_id}", False)
             self._baseline_done = True
@@ -85,7 +96,7 @@ class OKXAnnouncementScanner:
             item = self._article(row)
             if item is None:
                 continue
-            article_id = str(row.get("pTime") or item.url)
+            article_id = item.url
             message = (
                 f"{announcement_heading(item)}\n\n"
                 f"📌 {html.escape(item.title)}\n🕒 {item.published_at}\n\n"
