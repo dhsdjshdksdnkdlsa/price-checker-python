@@ -76,6 +76,8 @@ async def post_init(application: Application) -> None:
         ).run,
     )
     manager.register("alpha-tge-onchain-progress", tge_lifecycle.run_onchain_progress_loop)
+    manager.register("alpha-tge-live-time", tge_lifecycle.run_time_status_loop)
+    manager.register("booster-live-time", booster_lifecycle.run_time_status_loop)
     manager.register("alpha-airdrop-reminders", airdrop_lifecycle.run_reminder_loop)
     manager.register("alpha-airdrop-claim-progress", airdrop_lifecycle.run_claim_progress_loop)
     await manager.start()
