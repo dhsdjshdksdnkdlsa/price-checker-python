@@ -21,6 +21,8 @@ class TGE:
     start_utc: str | None = None
     end_utc: str | None = None
     campaign_type: str | None = None
+    required_points: int | None = None
+    cost: Decimal | None = None
 
     @property
     def oversub_multiple(self) -> Decimal | None:
@@ -31,5 +33,9 @@ class TGE:
             return None
         return tge_allocation(contribution, self.target_bnb, self.offering, self.raised_bnb)
 
-    def refund(self, contribution: Decimal, cost: Decimal) -> Decimal | None:
-        return refund(contribution, cost)
+    def financials(self, contribution: Decimal) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
+        allocation = self.allocation(contribution)
+        if allocation is None or self.token_price_bnb is None:
+            return allocation, None, None
+        actual_cost = allocation * self.token_price_bnb
+        return allocation, actual_cost, refund(contribution, actual_cost)
