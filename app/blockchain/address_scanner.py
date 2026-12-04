@@ -1,6 +1,8 @@
 import asyncio
+import html
 import json
 import logging
+from decimal import Decimal, InvalidOperation
 
 from app.blockchain.bsc import BscRpc
 from app.blockchain.bscscan import BscScanClient
@@ -17,18 +19,57 @@ WATCHED_ADDRESSES = {
 
 
 class BscAddressScanner:
-    """Stores address transactions for downstream campaign-specific correlators.
-
-    This scanner deliberately does not turn arbitrary transfers into public alerts.
-    Campaign processors must verify token, campaign metadata and lifecycle separately.
-    """
+    """Stores watched BSC address history and emits Booster incoming-deposit signals."""
 
     def __init__(self, database, rpc_url: str, bscscan_key: str,
-                 interval_seconds: int = 20) -> None:
+                 interval_seconds: int = 20, bot=None) -> None:
         self.database = database
         self.rpc = BscRpc(rpc_url) if rpc_url else None
         self.explorer = BscScanClient(bscscan_key) if bscscan_key else None
         self.interval_seconds = max(15, interval_seconds)
+        self.bot = bot
+
+    @staticmethod
+    def _token_amount(row: dict) -> str:
+        try:
+            value = Decimal(str(row["value"]))
+            decimals = int(row.get("tokenDecimal", "0"))
+            amount = value / (Decimal(10) ** decimals)
+            return f"{amount:,.8f}".rstrip("0").rstrip(".")
+        except (KeyError, InvalidOperation, TypeError, ValueError):
+            return "N/A"
+
+    async def _send_booster_deposit_signal(self, row: dict) -> None:
+        if self.bot is None:
+            return
+        address = WATCHED_ADDRESSES["booster"].lower()
+        if str(row.get("to", "")).lower() != address:
+            return
+        contract = str(row.get("contractAddress") or "")
+        symbol = str(row.get("tokenSymbol") or "").strip()
+        if not symbol or not contract.startswith("0x") or len(contract) != 42:
+            return
+        token_name = html.escape(str(row.get("tokenName") or symbol))
+        token_symbol = html.escape(symbol)
+        amount = self._token_amount(row)
+        message = (
+            "🚨 Binance Booster — Early Signal Detected 🚨\n\n"
+            "━━━━━━━━━━━━━━━━━━━━\n\n"
+            "Details :\n\n"
+            f"🪙 Token: {token_name} ({token_symbol})\n"
+            f"📦 Deposited: {amount} {token_symbol}\n"
+            "💵 Est. Value: N/A\n"
+            f"📄 Contract: <code>{html.escape(contract)}</code>\n\n"
+            f'🔍 <a href="https://bscscan.com/token/{contract}">Verify on BSCscan</a>'
+        )
+        for chat_id in await self.database.get_subscribers():
+            try:
+                await self.bot.send_message(
+                    chat_id=chat_id, text=message, parse_mode="HTML",
+                    disable_web_page_preview=True,
+                )
+            except Exception:
+                logger.exception("Booster early deposit signal failed for chat %s", chat_id)
 
     async def _store(self, address_key: str, address: str,
                      event_type: str, rows: list[dict]) -> int:
@@ -42,14 +83,20 @@ class BscAddressScanner:
                     block = int(row.get("blockNumber", "0"))
                 except (TypeError, ValueError):
                     block = 0
+                stored_type = event_type
+                if event_type == "token_transfer" and row.get("logIndex") is not None:
+                    stored_type = f"token_transfer:{row['logIndex']}"
                 cursor = await db.execute(
                     """INSERT OR IGNORE INTO chain_events
                        (watched_address,tx_hash,event_type,block_number,payload)
                        VALUES(?,?,?,?,?)""",
-                    (address.lower(), tx_hash, event_type, block,
+                    (address.lower(), tx_hash, stored_type, block,
                      json.dumps(row, separators=(",", ":"), sort_keys=True)),
                 )
-                inserted += cursor.rowcount
+                if cursor.rowcount:
+                    inserted += 1
+                    if address_key == "booster" and event_type == "token_transfer":
+                        await self._send_booster_deposit_signal(row)
             await db.commit()
         if inserted:
             logger.info("Stored %d new %s events for %s", inserted, event_type, address_key)
