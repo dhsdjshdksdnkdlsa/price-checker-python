@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class BybitSpotProvider:
@@ -9,7 +10,8 @@ class BybitSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}USDT"
+        symbol, quote = split_pair(symbol)
+        pair = f"{symbol}{quote}"
         try:
             result = await self.http.get_json(
                 f"{self.BASE}/v5/market/tickers",
@@ -26,6 +28,7 @@ class BybitSpotProvider:
                 change_24h=float(item["price24hPcnt"]) * 100,
                 change_1h=((price - open_price) / open_price * 100) if open_price else None,
                 source="Bybit",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
