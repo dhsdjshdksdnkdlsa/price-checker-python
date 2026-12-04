@@ -4,6 +4,7 @@ import re
 # are split without confusing a quote asset with part of the base symbol.
 KNOWN_QUOTE_ASSETS = (
     "USDT",
+    "USD",
     "USDC",
     "USD1",
     "FDUSD",
