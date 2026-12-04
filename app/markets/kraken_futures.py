@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class KrakenFuturesProvider:
@@ -9,8 +10,11 @@ class KrakenFuturesProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        base = "XBT" if symbol.upper() == "BTC" else symbol.upper()
-        contract = f"PF_{base}USD"
+        symbol, quote = split_pair(symbol)
+        if quote != "USD":
+            return None
+        base = "XBT" if symbol == "BTC" else symbol
+        contract = f"PF_{base}{quote}"
         payload = await self.http.get_json(self.BASE)
         tickers = payload.get("tickers", []) if isinstance(payload, dict) else []
         item = next((row for row in tickers if row.get("symbol") == contract), None)
@@ -33,4 +37,5 @@ class KrakenFuturesProvider:
             change_24h=float(item["change24h"]) if item.get("change24h") is not None else None,
             source="Kraken Futures",
             market_type="futures",
+            quote_asset=quote,
         )
