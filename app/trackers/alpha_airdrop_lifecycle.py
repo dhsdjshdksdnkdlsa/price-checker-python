@@ -44,6 +44,43 @@ class AlphaAirdropLifecycle:
     async def initialize(self) -> None:
         await self.deliveries.initialize()
 
+    async def notify_token_contract(
+        self, contract: str, token: str, network: str = "BSC"
+    ) -> bool:
+        if not re.fullmatch(r"0x[a-fA-F0-9]{40}", str(contract or "")):
+            return False
+        item = AlphaAirdrop(token=token or "N/A", network=network, contract=contract)
+        message = render_token_detected(item)
+        if message is None:
+            return False
+        campaign_id = f"contract:{contract.lower()}"
+        markup = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        text="📋 Copy Contract",
+                        copy_text=CopyTextButton(text=contract),
+                    )
+                ]
+            ]
+        )
+        for chat_id in await self.database.get_subscribers():
+            if await self.deliveries.get(TRACKER, campaign_id, chat_id, "token_detected"):
+                continue
+            try:
+                sent = await self.bot.send_message(
+                    chat_id=chat_id,
+                    text=message,
+                    parse_mode="HTML",
+                    reply_markup=markup,
+                )
+                await self.deliveries.save(
+                    TRACKER, campaign_id, chat_id, sent.message_id, "token_detected"
+                )
+            except Exception:
+                logger.exception("Alpha token contract notification failed for %s", contract)
+        return True
+
     async def ingest(
         self, campaign_id: str, item: AlphaAirdrop, status: str = "active", notify: bool = True
     ) -> bool:
@@ -132,32 +169,9 @@ class AlphaAirdropLifecycle:
         if notify and not postponed_update_already_sent:
             contract_message = render_token_detected(item)
             if contract_message is not None:
-                event_name = f"contract:{item.contract.lower()}"
-                markup = InlineKeyboardMarkup(
-                    [
-                        [
-                            InlineKeyboardButton(
-                                text="📋 Copy Contract",
-                                copy_text=CopyTextButton(text=item.contract),
-                            )
-                        ]
-                    ]
+                await self.notify_token_contract(
+                    item.contract, item.token or "N/A", item.network or "BSC"
                 )
-                for chat_id in await self.database.get_subscribers():
-                    if await self.deliveries.get(TRACKER, campaign_id, chat_id, event_name):
-                        continue
-                    try:
-                        sent = await self.bot.send_message(
-                            chat_id=chat_id,
-                            text=contract_message,
-                            parse_mode="HTML",
-                            reply_markup=markup,
-                        )
-                        await self.deliveries.save(
-                            TRACKER, campaign_id, chat_id, sent.message_id, event_name
-                        )
-                    except Exception:
-                        logger.exception("Alpha token contract notification failed")
 
         if previous is not None and notify:
             try:
