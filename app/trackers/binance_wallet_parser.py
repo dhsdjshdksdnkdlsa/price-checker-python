@@ -308,5 +308,4 @@ class BinanceWalletCampaignParser:
             )
             saved += 1
 
-
         return saved
