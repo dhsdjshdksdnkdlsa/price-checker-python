@@ -159,9 +159,7 @@ async def test_airdrop_time_tracker_activates_at_scheduled_start(tmp_path) -> No
     lifecycle = AlphaAirdropLifecycle(database, bot)
     await lifecycle.initialize()
     start = datetime.now(UTC) + timedelta(hours=1)
-    await lifecycle.ingest(
-        "campaign-time", complete_item(start), status="upcoming", notify=False
-    )
+    await lifecycle.ingest("campaign-time", complete_item(start), status="upcoming", notify=False)
 
     await lifecycle.refresh_time_status(now=start + timedelta(minutes=1))
 
