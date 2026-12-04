@@ -14,7 +14,8 @@ def render_market(
     lines = [
         heading,
         "",
-        f"💵 1 {snapshot.symbol} : {money(snapshot.price, currency=currency)} {snapshot.quote_asset}",
+        f"💵 1 {snapshot.symbol} : "
+        f"{money(snapshot.price, currency=currency)} {snapshot.quote_asset}",
     ]
     if quantity is not None and snapshot.price is not None:
         lines += [
