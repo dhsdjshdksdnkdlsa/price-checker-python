@@ -1,4 +1,4 @@
-import json
+import asyncio
 import re
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -145,7 +145,7 @@ class AlphaTgeCampaignParser:
             else:
                 continue
 
-            loop_time = __import__("asyncio").get_running_loop().time()
+            loop_time = asyncio.get_running_loop().time()
             if self._bnb_usd is None or loop_time - self._bnb_checked_at >= 30:
                 snapshot = await self.market_service.spot("BNB")
                 self._bnb_usd = (
