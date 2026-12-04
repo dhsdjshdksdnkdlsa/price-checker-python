@@ -98,7 +98,7 @@ async def test_postponed_airdrop_sends_unknown_then_verified_start_update(tmp_pa
     postponed = AlphaAirdrop(
         token="SAMPLE",
         network="BNB Chain",
-        contract="0xabc",
+        contract="0x" + "a" * 40,
         postponed=True,
     )
     assert await lifecycle.ingest("campaign-postponed", postponed, status="postponed")
@@ -106,6 +106,7 @@ async def test_postponed_airdrop_sends_unknown_then_verified_start_update(tmp_pa
     assert bot.sent[0]["text"].startswith("⏸️ ALPHA AIRDROP POSTPONED")
     assert "🆕 New Start: TBA" in bot.sent[0]["text"]
     assert "📋 Status: Postponed" in bot.sent[0]["text"]
+    assert ("📄 Contract: 0x" + "a" * 40) in bot.sent[0]["text"]
 
     verified = complete_item(datetime.now(UTC) + timedelta(hours=2))
     assert await lifecycle.ingest("campaign-postponed", verified, status="upcoming")
