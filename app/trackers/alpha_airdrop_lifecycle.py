@@ -3,6 +3,8 @@ import json
 import logging
 from datetime import UTC, datetime, timedelta
 
+from telegram import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
+
 from app.storage.campaigns import CampaignStore
 from app.storage.deliveries import DeliveryStore
 from app.trackers.alpha_airdrop import (
@@ -11,6 +13,7 @@ from app.trackers.alpha_airdrop import (
     render_detection,
     render_points_reduced,
     render_reminder,
+    render_token_detected,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,6 +82,34 @@ class AlphaAirdropLifecycle:
                     )
                 except Exception:
                     logger.exception("Alpha airdrop detection send failed for %s", campaign_id)
+
+        if notify:
+            contract_message = render_token_detected(item)
+            if contract_message is not None:
+                event_name = f"contract:{item.contract.lower()}"
+                markup = InlineKeyboardMarkup(
+                    [[
+                        InlineKeyboardButton(
+                            text="📋 Copy Contract",
+                            copy_text=CopyTextButton(text=item.contract),
+                        )
+                    ]]
+                )
+                for chat_id in await self.database.get_subscribers():
+                    if await self.deliveries.get(TRACKER, campaign_id, chat_id, event_name):
+                        continue
+                    try:
+                        sent = await self.bot.send_message(
+                            chat_id=chat_id,
+                            text=contract_message,
+                            parse_mode="HTML",
+                            reply_markup=markup,
+                        )
+                        await self.deliveries.save(
+                            TRACKER, campaign_id, chat_id, sent.message_id, event_name
+                        )
+                    except Exception:
+                        logger.exception("Alpha token contract notification failed")
 
         if previous is not None and notify:
             try:
