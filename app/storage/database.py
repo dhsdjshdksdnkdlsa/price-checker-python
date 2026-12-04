@@ -72,6 +72,17 @@ ON campaigns(tracker, status, verified);
 """
 
 
+class _ConnectionContext:
+    def __init__(self, connection: aiosqlite.Connection) -> None:
+        self.connection = connection
+
+    async def __aenter__(self) -> aiosqlite.Connection:
+        return self.connection
+
+    async def __aexit__(self, exc_type, exc, traceback) -> None:
+        await self.connection.close()
+
+
 class Database:
     def __init__(self, path: str) -> None:
         self.path = Path(path)
@@ -83,11 +94,10 @@ class Database:
             await db.execute("INSERT OR IGNORE INTO schema_version(version) VALUES (1)")
             await db.commit()
 
-    async def connect(self) -> aiosqlite.Connection:
-        # Return an unstarted connection; the async context manager starts it once.
-        db = aiosqlite.connect(self.path)
-        db.row_factory = aiosqlite.Row
-        return db
+    async def connect(self) -> _ConnectionContext:
+        connection = await aiosqlite.connect(self.path)
+        connection.row_factory = aiosqlite.Row
+        return _ConnectionContext(connection)
 
     async def register_subscriber(self, chat_id: int, chat_type: str,
                                   title: str | None) -> None:
