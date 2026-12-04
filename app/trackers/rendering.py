@@ -179,11 +179,17 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
             per_winner * winner_count
             if per_winner is not None and winner_count is not None else None
         )
+        reward_line = f"🎁 Reward: {_fmt(per_winner, 6)} {group.reward_currency}"
+        if per_winner is not None and group.reward_currency.upper() == "USDC":
+            usd_value = (
+                f"${_fmt(per_winner * campaign.usdc_usd, 2)}"
+                if campaign.usdc_usd is not None else "N/A"
+            )
+            reward_line += f" (~{usd_value})"
         lines += [
             "", f"💎 𝗥𝗲𝘄𝗮𝗿𝗱 𝗱𝗲𝘁𝗮𝗶𝗹𝘀 ({', '.join(group.task_names)})", "",
             f"🎟 Slots: {group.slots if group.slots is not None else 'N/A'}",
-            (f"🎁 Reward: {_fmt(per_winner, 6)} {group.reward_currency}"
-             if per_winner is not None else f"🎁 Reward: N/A {group.reward_currency}"),
+            reward_line if per_winner is not None else f"🎁 Reward: N/A {group.reward_currency}",
             (f"🧮 Total allocated: {_fmt(total_allocated, 6)} {group.reward_currency}"
              if total_allocated is not None else "🧮 Total allocated: N/A"),
             f"🎲 Random-winner estimate: {'Yes' if group.random_winners else 'No'}",
@@ -193,7 +199,8 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
             lines.append(f"📦 Remaining quota: {remaining}")
         lines += ["", "🧮 Calculation:", "Reward pool for this task ÷ winners = reward per winner"]
     lines += [
-        "", f"⏳ End Time: {campaign.ends_utc or 'N/A'}", "",
+        "", f"⏳ End Time: {campaign.ends_utc or 'N/A'}",
+        f"⌛️ Time Left: {countdown(campaign.ends_utc)}", "",
         f"🚀 Open Booster: {campaign.url or 'N/A'}",
     ]
     return "\n".join(lines)
