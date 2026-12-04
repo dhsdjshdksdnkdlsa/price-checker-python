@@ -52,13 +52,16 @@ def render_tge_detected(tge: TGE) -> str:
         f"🪙 Token: {tge.token}",
         f"📄 Contract: {tge.contract}",
         f"🎁 Offering: {_fmt(tge.offering)} {tge.token}",
-        f"💲 Token Price: {_fmt(tge.token_price_bnb)} BNB ≈ {_usd(tge.token_price_bnb, tge.bnb_usd)}",
+        (
+            f"💲 Token Price: {_fmt(tge.token_price_bnb)} BNB ≈ "
+            f"{_usd(tge.token_price_bnb, tge.bnb_usd)}"
+        ),
         f"🎯 Target Raise: {_fmt(tge.target_bnb, 4)} BNB ≈ {_usd(tge.target_bnb, tge.bnb_usd)}",
         f"👤 User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
-        f"🎯 Required Alpha Points: {tge.required_points if tge.required_points is not None else 'N/A'}",
+        f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
         f"💰 Cost: {_fmt(tge.cost)}",
         f"⚡️ TGE Type: {'Oversubscribed' if over else (tge.campaign_type or 'N/A')}",
     ]
@@ -232,7 +235,8 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
             if per_winner is not None
             else f"🎁 Reward: N/A {html.escape(group.reward_currency)}",
             (
-                f"🧮 Total allocated: {_fmt(total_allocated, 6)} {html.escape(group.reward_currency)}"
+                f"🧮 Total allocated: {_fmt(total_allocated, 6)} "
+                f"{html.escape(group.reward_currency)}"
                 if total_allocated is not None
                 else "🧮 Total allocated: N/A"
             ),
