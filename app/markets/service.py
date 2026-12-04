@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from app.markets.models import MarketSnapshot
 from app.markets.coingecko import CoinGeckoProvider
@@ -96,6 +97,25 @@ class MarketService:
             if snapshot is not None:
                 return await self._add_global_rank(snapshot)
         return await self._global_lookup(symbol)
+
+    async def spot_all(self, symbol: str) -> list[MarketSnapshot]:
+        """Fetch all alert-monitored exchanges concurrently in priority order."""
+        providers = self.providers[1:10]
+        results = await asyncio.gather(
+            *(provider.lookup(symbol) for provider in providers),
+            return_exceptions=True,
+        )
+        snapshots = []
+        for provider, result in zip(providers, results):
+            if isinstance(result, Exception):
+                logger.warning(
+                    "Alert market source %s failed for %s",
+                    provider.__class__.__name__, symbol, exc_info=result,
+                )
+                continue
+            if result is not None:
+                snapshots.append(result)
+        return snapshots
 
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
         try:
