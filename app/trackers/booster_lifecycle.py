@@ -87,7 +87,10 @@ class BoosterLifecycle:
             if await self.deliveries.get(TRACKER, campaign_id, chat_id, "new_live"):
                 continue
             try:
-                sent = await self.bot.send_message(chat_id=chat_id, text=message)
+                sent = await self.bot.send_message(
+                    chat_id=chat_id, text=message, parse_mode="HTML",
+                    disable_web_page_preview=True,
+                )
                 await self.deliveries.save(
                     TRACKER, campaign_id, chat_id, sent.message_id, "new_live"
                 )
