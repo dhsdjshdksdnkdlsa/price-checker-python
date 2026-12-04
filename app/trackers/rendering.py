@@ -59,7 +59,7 @@ def render_tge_detected(tge: TGE) -> str:
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
-        "📋 TGE DETAILS",
+        "📋 TGE INFORMATION",
         "",
         f"🪙 Token: {tge.token}",
         f"📄 Contract: {tge.contract}",
@@ -74,7 +74,7 @@ def render_tge_detected(tge: TGE) -> str:
         "━━━━━━━━━━━━━━━━━━━━",
         "",
         f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
-        f"💰 Cost: {_fmt(tge.cost)}",
+        f"cost : {_fmt(tge.cost) if tge.cost is not None else ''}",
         f"⚡️ TGE Type: {'Oversubscribed' if over else (tge.campaign_type or 'N/A')}",
     ]
     if over:
