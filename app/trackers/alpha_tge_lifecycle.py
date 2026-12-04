@@ -258,7 +258,9 @@ class AlphaTgeLifecycle:
                     end = end.replace(tzinfo=UTC)
             except (AttributeError, TypeError, ValueError):
                 continue
-            next_status = "ended" if current >= end else "active" if current >= start else "upcoming"
+            next_status = (
+                "ended" if current >= end else "active" if current >= start else "upcoming"
+            )
             if next_status != record["status"]:
                 await self.ingest(record["campaign_id"], tge, next_status, notify=True)
 
