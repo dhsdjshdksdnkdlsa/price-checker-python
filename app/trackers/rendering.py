@@ -332,15 +332,3 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
         ),
     ]
     return "\n".join(lines)
-
-def render_booster_live_notification(campaign: BoosterCampaign) -> str:
-    rendered = render_booster_campaign(campaign)
-    rendered = rendered.replace(
-        "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🌟 𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘", 1
-    )
-    return re.sub(
-        r"\n\n⏳ End Time: [^\n]*\n⌛️ Time Left: [^\n]*",
-        "",
-        rendered,
-        count=1,
-    )
