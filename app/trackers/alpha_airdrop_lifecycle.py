@@ -145,7 +145,8 @@ class AlphaAirdropLifecycle:
         previous_percent = payload.get("claimed_percent")
         if previous_percent is not None:
             try:
-                if percent <= float(previous_percent):
+                old_value = float(previous_percent)
+                if percent < old_value or (percent == old_value and percent < 100):
                     return
             except (TypeError, ValueError):
                 pass
@@ -158,17 +159,19 @@ class AlphaAirdropLifecycle:
         completed = percent >= 100
         payload["claimed_percent"] = percent
         await self.database.save_campaign(
-            TRACKER, campaign_id, "ended" if completed else "active", True, payload
+            TRACKER, campaign_id, "active", True, payload
         )
         message = render_completion(item) if completed else render_reminder(item)
+        delivery_failed = False
         for chat_id in await self.database.get_subscribers():
             delivery = await self.deliveries.get(
                 TRACKER, campaign_id, chat_id, "reminder"
             )
             if delivery is None:
-                if completed and await self.deliveries.get(
+                completion_delivery = await self.deliveries.get(
                     TRACKER, campaign_id, chat_id, "completion"
-                ) is None:
+                )
+                if completed and completion_delivery is None:
                     try:
                         sent = await self.bot.send_message(
                             chat_id=chat_id, text=render_completion(item)
@@ -178,6 +181,7 @@ class AlphaAirdropLifecycle:
                             percent, True,
                         )
                     except Exception:
+                        delivery_failed = True
                         logger.exception("Alpha airdrop completion send failed")
                 continue
             if delivery.get("completed"):
@@ -205,7 +209,12 @@ class AlphaAirdropLifecycle:
                             percent, True,
                         )
                     except Exception:
+                        delivery_failed = True
                         logger.exception("Alpha airdrop completion fallback failed")
+        if completed and not delivery_failed:
+            await self.database.save_campaign(
+                TRACKER, campaign_id, "ended", True, payload
+            )
 
     async def refresh_claim_progress(self) -> None:
         records = await self.campaigns.list_verified(TRACKER, ("active",))
