@@ -4,6 +4,7 @@ aiosqlite>=0.20,<1
 pydantic-settings>=2.6,<3
 pydantic>=2.9,<3
 playwright>=1.50,<2
+websockets>=13,<16
 
 # Development and tests
 pytest>=8.3,<9
