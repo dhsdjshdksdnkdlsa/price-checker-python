@@ -29,7 +29,7 @@ async def post_init(application: Application) -> None:
     application.bot_data["market_service"] = market_service
 
     airdrop_lifecycle = AlphaAirdropLifecycle(database, application.bot)
-    tge_lifecycle = AlphaTgeLifecycle(database, application.bot)
+    tge_lifecycle = AlphaTgeLifecycle(database, application.bot, market_service)
     booster_lifecycle = BoosterLifecycle(database, application.bot)
     await airdrop_lifecycle.initialize()
     await tge_lifecycle.initialize()
