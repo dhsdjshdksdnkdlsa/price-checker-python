@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class GateIOSpotProvider:
@@ -9,7 +10,8 @@ class GateIOSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}_USDT"
+        symbol, quote = split_pair(symbol)
+        pair = f"{symbol}_{quote}"
         try:
             rows = await self.http.get_json(
                 f"{self.BASE}/spot/tickers", params={"currency_pair": pair}
@@ -31,6 +33,7 @@ class GateIOSpotProvider:
                 change_24h=float(item["change_percentage"]),
                 change_1h=((price - open_price) / open_price * 100) if open_price else None,
                 source="Gate.io",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
