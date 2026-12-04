@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class KuCoinFuturesProvider:
@@ -9,8 +10,11 @@ class KuCoinFuturesProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        base = "XBT" if symbol.upper() == "BTC" else symbol.upper()
-        contract = f"{base}USDTM"
+        symbol, quote = split_pair(symbol)
+        if quote != "USDT":
+            return None
+        base = "XBT" if symbol == "BTC" else symbol
+        contract = f"{base}{quote}M"
         try:
             payload = await self.http.get_json(
                 f"{self.BASE}/api/v1/ticker", params={"symbol": contract}
@@ -25,6 +29,7 @@ class KuCoinFuturesProvider:
                 change_24h=float(item["priceChgPct"]) * 100,
                 source="KuCoin Perpetual",
                 market_type="perpetual",
+                quote_asset=quote,
             )
         except (KeyError, TypeError, ValueError):
             return None
