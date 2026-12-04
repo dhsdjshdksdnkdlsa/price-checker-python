@@ -8,6 +8,7 @@ from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
 
 logger = logging.getLogger(__name__)
 START_URL = "https://pancakeswap.finance/swap?chain=bsc"
+PREACCESS_URL = "https://pi.pancakeswap.finance/"
 
 
 class PancakeSwapFrontendMonitor:
@@ -92,10 +93,16 @@ class PancakeSwapFrontendMonitor:
             label = str(link.get("text", "")).lower()
             href = str(link.get("href", ""))
             host = urlparse(href).netloc.lower()
-            owned_host = host == "pancakeswap.finance" or host.endswith(".pancakeswap.finance")
-            if "pre-access" not in label and "preaccess" not in href.lower():
-                continue
-            if host and not owned_host:
+            owned_host = (
+                host == "pancakeswap.finance"
+                or host.endswith(".pancakeswap.finance")
+            )
+            is_preaccess = (
+                host == "pi.pancakeswap.finance"
+                or "pre-access" in label
+                or "preaccess" in href.lower()
+            )
+            if not is_preaccess or (host and not owned_host):
                 continue
             try:
                 await page.goto(href, wait_until="domcontentloaded", timeout=45000)
@@ -104,6 +111,13 @@ class PancakeSwapFrontendMonitor:
                 return
             except Exception:
                 logger.exception("Could not open PancakeSwap Pre-Access route")
+        if urlparse(page.url).netloc.lower() != "pi.pancakeswap.finance":
+            try:
+                await page.goto(PREACCESS_URL, wait_until="domcontentloaded", timeout=45000)
+                await page.wait_for_timeout(8000)
+                logger.info("Opened PancakeSwap Pre-Access portal directly")
+            except Exception:
+                logger.exception("Could not open PancakeSwap Pre-Access portal")
 
     async def run(self) -> None:
         try:
