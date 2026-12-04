@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from urllib.parse import urlparse
 
-from app.trackers.alpha_tge import TGE
 from app.trackers.binance_wallet import ALLOWED_CAMPAIGN_TYPES, WalletCampaign
 
 ALIASES = {
@@ -198,12 +197,8 @@ def _verified_wallet_campaign(campaign: WalletCampaign, tge_mode: str) -> bool:
 
 
 class BinanceWalletCampaignParser:
-    def __init__(self, database, tge_lifecycle=None, market_service=None) -> None:
+    def __init__(self, database) -> None:
         self.database = database
-        self.tge_lifecycle = tge_lifecycle
-        self.market_service = market_service
-        self._bnb_price: Decimal | None = None
-        self._bnb_price_checked_at = 0.0
 
     async def process_response(
         self, response_url: str, page_url: str, payload: object, notify: bool = True
@@ -313,36 +308,5 @@ class BinanceWalletCampaignParser:
             )
             saved += 1
 
-            if (
-                campaign_type in {"PRE-ACCESS", "PRE-TGE", "TGE"}
-                and self.tge_lifecycle is not None
-                and self.market_service is not None
-            ):
-                if tge_mode not in {"FSFC", "OVERSUBSCRIBED"}:
-                    continue
-                import asyncio
 
-                now = asyncio.get_running_loop().time()
-                if self._bnb_price is None or now - self._bnb_price_checked_at >= 30:
-                    bnb_snapshot = await self.market_service.spot("BNB")
-                    self._bnb_price = _decimal(bnb_snapshot.price) if bnb_snapshot else None
-                    self._bnb_price_checked_at = now
-                tge = TGE(
-                    token=campaign.token or campaign.name,
-                    contract=campaign.contract or "",
-                    offering=_decimal(campaign.allocation),
-                    target_bnb=_decimal(campaign.target_raise),
-                    raised_bnb=_decimal(values["raised"]),
-                    user_cap_bnb=_decimal(campaign.user_cap),
-                    token_price_bnb=_decimal(campaign.price),
-                    bnb_usd=self._bnb_price,
-                    participants=_integer(values["participants"]),
-                    slots=_integer(values["slots"]),
-                    start_utc=campaign.start_utc,
-                    end_utc=campaign.end_utc,
-                    campaign_type="Oversubscribed" if tge_mode == "OVERSUBSCRIBED" else "FSFC",
-                    required_points=_integer(campaign.points),
-                    cost=_decimal(values["cost"]),
-                )
-                await self.tge_lifecycle.ingest(campaign_id, tge, status, notify=notify)
         return saved
