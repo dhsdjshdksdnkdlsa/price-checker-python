@@ -71,7 +71,7 @@ async def post_init(application: Application) -> None:
     manager.register(
         "pancakeswap-frontend-network",
         PancakeSwapFrontendMonitor(
-            database, tge_lifecycle=tge_lifecycle, market_service=market_service
+            database, alpha_tge_lifecycle=tge_lifecycle, market_service=market_service
         ).run,
     )
     manager.register("alpha-tge-onchain-progress", tge_lifecycle.run_onchain_progress_loop)
