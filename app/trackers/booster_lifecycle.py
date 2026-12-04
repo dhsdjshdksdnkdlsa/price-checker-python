@@ -78,9 +78,6 @@ class BoosterLifecycle:
             return False
         if not notify:
             return True
-        if previous and previous.get("verified") and previous.get("status") == "active":
-            return True
-
         campaign.live_verified = True
         message = render_booster_live_notification(campaign)
         for chat_id in await self.database.get_subscribers():
