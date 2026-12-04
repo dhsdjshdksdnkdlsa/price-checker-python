@@ -28,9 +28,7 @@ async def test_initial_history_baseline_does_not_emit_old_token_alerts(tmp_path)
     database = Database(str(tmp_path / "scanner.sqlite3"))
     await database.initialize()
     lifecycle = _Lifecycle()
-    scanner = BscAddressScanner(
-        database, "", "", alpha_airdrop_lifecycle=lifecycle
-    )
+    scanner = BscAddressScanner(database, "", "", alpha_airdrop_lifecycle=lifecycle)
 
     await scanner._store(
         "alpha_airdrop",
@@ -47,6 +45,4 @@ async def test_initial_history_baseline_does_not_emit_old_token_alerts(tmp_path)
         "token_transfer",
         [_transfer("0x" + "2" * 64)],
     )
-    assert lifecycle.detected == [
-        ("0x" + "a" * 40, "EXM", "BSC")
-    ]
+    assert lifecycle.detected == [("0x" + "a" * 40, "EXM", "BSC")]
