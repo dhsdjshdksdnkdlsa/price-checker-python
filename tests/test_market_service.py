@@ -65,11 +65,13 @@ async def test_spot_does_not_merge_global_rank_into_exchange_snapshot() -> None:
 async def test_alpha_returns_only_binance_alpha_snapshot() -> None:
     service = object.__new__(MarketService)
     alpha = MarketSnapshot(symbol="ABC", price=1.25, source="Binance Alpha")
+
     class AlphaProvider:
         async def lookup(self, _symbol):
             return alpha
 
     service.alpha_provider = AlphaProvider()
+
     async def forbidden_global_lookup(_symbol):
         raise AssertionError("global providers must not enrich Binance Alpha")
 
