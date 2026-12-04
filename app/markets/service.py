@@ -7,10 +7,15 @@ from app.markets.binance import BinanceSpotProvider
 from app.markets.binance_alpha import BinanceAlphaProvider
 from app.markets.binance_futures import BinanceFuturesProvider
 from app.markets.okx import OKXSpotProvider
+from app.markets.okx_futures import OKXFuturesProvider
 from app.markets.bitget import BitgetSpotProvider
+from app.markets.bitget_futures import BitgetFuturesProvider
 from app.markets.bybit import BybitSpotProvider
+from app.markets.bybit_futures import BybitFuturesProvider
 from app.markets.mexc import MEXCSpotProvider
+from app.markets.mexc_futures import MEXCFuturesProvider
 from app.markets.gateio import GateIOSpotProvider
+from app.markets.gateio_futures import GateIOFuturesProvider
 from app.markets.kucoin import KuCoinSpotProvider
 from app.services.http import HttpClient
 
@@ -24,7 +29,6 @@ class MarketService:
         self.coinmarketcap = CoinMarketCapProvider(self.http, coinmarketcap_api_key)
         self.coinpaprika = CoinPaprikaProvider(self.http)
         self.alpha_provider = BinanceAlphaProvider(self.http)
-        self.futures_provider = BinanceFuturesProvider(self.http)
         self.providers = [
             self.alpha_provider,
             BinanceSpotProvider(self.http),
@@ -34,6 +38,14 @@ class MarketService:
             MEXCSpotProvider(self.http),
             GateIOSpotProvider(self.http),
             KuCoinSpotProvider(self.http),
+        ]
+        self.futures_providers = [
+            BinanceFuturesProvider(self.http),
+            OKXFuturesProvider(self.http),
+            BitgetFuturesProvider(self.http),
+            BybitFuturesProvider(self.http),
+            MEXCFuturesProvider(self.http),
+            GateIOFuturesProvider(self.http),
         ]
 
     async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
@@ -76,12 +88,15 @@ class MarketService:
             return None
 
     async def futures(self, symbol: str) -> MarketSnapshot | None:
-        try:
-            snapshot = await self.futures_provider.lookup(symbol)
-            return await self._add_global_rank(snapshot) if snapshot else None
-        except Exception:
-            logger.exception("Binance futures lookup failed for %s", symbol)
-            return None
+        for provider in self.futures_providers:
+            try:
+                snapshot = await provider.lookup(symbol)
+            except Exception:
+                logger.exception("Futures provider failed for %s", symbol)
+                continue
+            if snapshot is not None:
+                return await self._add_global_rank(snapshot)
+        return None
 
     async def close(self) -> None:
         await self.http.close()
