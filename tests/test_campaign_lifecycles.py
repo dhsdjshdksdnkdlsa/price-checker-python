@@ -137,13 +137,14 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     assert started.startswith("🚀 Binance Alpha TGE Started")
     assert "💎 Total Tokens: 20M" in started
     assert "⚡️ Type: FSFC" in started
-    assert "🎯 Required Alpha Points: 200" in started
+    assert "🎯 Required Points: 200" in started
     assert "🎟️ Slots: 100,000" in started
     assert "💰 Other DETAILS" in started
     assert "🎯 Target Raise: 7,794.13 BNB" in started
     assert "👤 User Cap: 6 BNB" in started
-    assert "💰 Est. Price: 0.00038971 BNB (~$0.29)" in started
+    assert "💰 Est. Price: 0.00038971 BNB (~$0.2917)" in started
     assert "👥 Total Participants: 50,000" in started
+    assert started.index("💰 Est. Price:") < started.index("⚡️ Type:")
     assert "Contract:" not in started
 
     tge.raised_bnb = Decimal("13250.021")
