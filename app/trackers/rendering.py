@@ -97,7 +97,7 @@ def render_tge_started(tge: TGE) -> str:
         f"🪙 Token: {tge.token}",
         f"📄 Contract: {tge.contract}",
         f"⚡️ Type: {kind}",
-        f"🎯 Required Alpha Points: {tge.required_points if tge.required_points is not None else 'N/A'}",
+        f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
         f"💰 Cost: {_fmt(tge.cost)}",
     ]
     if over:
