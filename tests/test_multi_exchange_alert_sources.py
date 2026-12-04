@@ -22,7 +22,6 @@ class FailingProvider:
 async def test_spot_all_keeps_exchange_failures_independent() -> None:
     service = MarketService()
     service.providers = [
-        FakeProvider("Binance Alpha", 10),
         FakeProvider("Binance", 11),
         FailingProvider(),
         FakeProvider("Bitget", 12),
