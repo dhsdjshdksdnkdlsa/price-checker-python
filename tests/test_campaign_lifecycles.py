@@ -181,3 +181,76 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     assert "⚡️ Oversub: 1.7x" in ended
     assert "💹 BNB Price: $748.5" in ended
     assert "🏁 End Time:" in ended
+
+
+@pytest.mark.asyncio
+async def test_tge_time_tracker_moves_upcoming_campaign_to_active_and_ended(tmp_path) -> None:
+    database = Database(str(tmp_path / "tge-time.sqlite3"))
+    await database.initialize()
+    await database.register_subscriber(-2010, "supergroup", "TGE time group")
+    bot = FakeBot()
+    lifecycle = AlphaTgeLifecycle(database, bot)
+    await lifecycle.initialize()
+    start = datetime.now(UTC) + timedelta(hours=1)
+    end = start + timedelta(hours=2)
+    tge = TGE(
+        token="TIME",
+        contract="0x" + "b" * 40,
+        offering=Decimal("100000"),
+        target_bnb=Decimal("100"),
+        raised_bnb=Decimal("0"),
+        user_cap_bnb=Decimal("5"),
+        token_price_bnb=Decimal("0.001"),
+        bnb_usd=Decimal("600"),
+        participants=10,
+        slots=1000,
+        start_utc=start.isoformat(),
+        end_utc=end.isoformat(),
+        campaign_type="FSFC",
+        required_points=200,
+        cost=Decimal("1"),
+    )
+    await lifecycle.ingest("tge-time-1", tge, "upcoming", notify=False)
+    await lifecycle.refresh_time_status(now=start + timedelta(minutes=1))
+    assert any("Binance Alpha TGE Started" in item["text"] for item in bot.sent)
+    await lifecycle.refresh_time_status(now=end + timedelta(minutes=1))
+    assert any("BINANCE ALPHA TGE ENDED" in item["text"] for item in bot.sent)
+    assert await database.get_active_campaigns("alpha_tge") == []
+
+
+@pytest.mark.asyncio
+async def test_booster_time_tracker_starts_campaign_at_scheduled_time(tmp_path) -> None:
+    database = Database(str(tmp_path / "booster-time.sqlite3"))
+    await database.initialize()
+    await database.register_subscriber(-2011, "supergroup", "Booster time group")
+    bot = FakeBot()
+    lifecycle = BoosterLifecycle(database, bot)
+    await lifecycle.initialize()
+    start = datetime.now(UTC) + timedelta(hours=1)
+    end = start + timedelta(hours=2)
+    campaign = BoosterCampaign(
+        name="Timed Booster",
+        reward_pool="1000 USDC",
+        alpha_points="100",
+        cost="2",
+        tasks=["Task 1: Complete activity"],
+        reward_groups=[
+            RewardGroup(
+                task_names=["Task 1"],
+                reward_pool=Decimal("1000"),
+                slots=100,
+                winner_count=100,
+                reward_currency="USDC",
+            )
+        ],
+        starts_utc=start.isoformat(),
+        ends_utc=end.isoformat(),
+        url="https://example.com/booster",
+        usdc_usd=Decimal("1"),
+    )
+    await lifecycle.ingest("booster-time-1", campaign, "upcoming", notify=False)
+    await lifecycle.refresh_time_status(now=start + timedelta(minutes=1))
+    assert len(bot.sent) == 1
+    assert "🌟 NEW BOOSTER CAMPAIGN" in bot.sent[0]["text"]
+    await lifecycle.refresh_time_status(now=end + timedelta(minutes=1))
+    assert await database.get_active_campaigns("booster") == []
