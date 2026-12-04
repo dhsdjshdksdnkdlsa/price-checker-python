@@ -29,12 +29,16 @@ class CampaignStore:
         placeholders = ",".join("?" for _ in statuses)
         async with await self.database.connect() as db:
             cursor = await db.execute(
-                f"""SELECT campaign_id,payload FROM campaigns
+                f"""SELECT campaign_id,status,payload FROM campaigns
                     WHERE tracker=? AND verified=1 AND status IN ({placeholders})""",
                 (tracker, *statuses),
             )
             rows = await cursor.fetchall()
             return [
-                {"campaign_id": row["campaign_id"], "payload": json.loads(row["payload"])}
+                {
+                    "campaign_id": row["campaign_id"],
+                    "status": row["status"],
+                    "payload": json.loads(row["payload"]),
+                }
                 for row in rows
             ]
