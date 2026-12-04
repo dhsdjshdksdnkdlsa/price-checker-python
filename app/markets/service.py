@@ -103,7 +103,7 @@ class MarketService:
         providers = (self.coingecko, self.coinmarketcap, self.coinpaprika)
         snapshot = await self._parallel_priority(providers, base, timeout_seconds=1.0)
         if snapshot is not None:
-            snapshot.quote_asset = quote
+            snapshot.quote_asset = "USD"
         return snapshot
 
     async def _priority_lookup(self, providers, symbol: str) -> MarketSnapshot | None:
