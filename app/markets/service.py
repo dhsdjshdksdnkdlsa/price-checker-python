@@ -87,15 +87,40 @@ class MarketService:
             logger.warning("Global rank enrichment unavailable for %s", snapshot.symbol)
         return snapshot
 
+    async def _priority_lookup(self, providers, symbol: str,
+                               per_provider_wait: float = 1.5) -> MarketSnapshot | None:
+        tasks = [asyncio.create_task(provider.lookup(symbol)) for provider in providers]
+        try:
+            for provider, task in zip(providers, tasks):
+                try:
+                    snapshot = await asyncio.wait_for(
+                        asyncio.shield(task), timeout=per_provider_wait
+                    )
+                except asyncio.TimeoutError:
+                    logger.debug(
+                        "Market source %s exceeded priority wait for %s",
+                        provider.__class__.__name__, symbol,
+                    )
+                    continue
+                except Exception:
+                    logger.warning(
+                        "Market source %s failed for %s",
+                        provider.__class__.__name__, symbol, exc_info=True,
+                    )
+                    continue
+                if snapshot is not None:
+                    return snapshot
+            return None
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     async def spot(self, symbol: str) -> MarketSnapshot | None:
-        for provider in self.providers:
-            try:
-                snapshot = await provider.lookup(symbol)
-            except Exception:
-                logger.exception("Spot provider failed for %s", symbol)
-                continue
-            if snapshot is not None:
-                return await self._add_global_rank(snapshot)
+        snapshot = await self._priority_lookup(self.providers, symbol)
+        if snapshot is not None:
+            return await self._add_global_rank(snapshot)
         return await self._global_lookup(symbol)
 
     async def spot_all(self, symbol: str) -> list[MarketSnapshot]:
@@ -126,15 +151,8 @@ class MarketService:
             return None
 
     async def futures(self, symbol: str) -> MarketSnapshot | None:
-        for provider in self.futures_providers:
-            try:
-                snapshot = await provider.lookup(symbol)
-            except Exception:
-                logger.exception("Futures provider failed for %s", symbol)
-                continue
-            if snapshot is not None:
-                return await self._add_global_rank(snapshot)
-        return None
+        snapshot = await self._priority_lookup(self.futures_providers, symbol)
+        return await self._add_global_rank(snapshot) if snapshot is not None else None
 
     async def price_by_contract(self, contract: str) -> float | None:
         try:
