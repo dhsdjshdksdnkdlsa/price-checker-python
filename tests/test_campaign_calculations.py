@@ -66,3 +66,15 @@ def test_booster_render_uses_verified_usdc_usd_rate() -> None:
     rendered = render_booster_campaign(campaign)
     assert "10 USDC (~$9.99)" in rendered
     assert "Time Left" in rendered
+
+
+def test_tge_uses_live_oversubscription_even_if_source_type_says_fsfc() -> None:
+    tge = TGE(
+        token="SAMPLE", contract="0xabc", offering=Decimal("1000"),
+        target_bnb=Decimal("10"), raised_bnb=Decimal("100"),
+        token_price_bnb=Decimal("0.01"), campaign_type="FSFC",
+    )
+    allocation, cost, returned = tge.financials(Decimal("10"))
+    assert allocation == Decimal("100")
+    assert cost == Decimal("1")
+    assert returned == Decimal("9")
