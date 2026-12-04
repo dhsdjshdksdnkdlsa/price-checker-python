@@ -23,7 +23,6 @@ def test_market_message_shows_global_rank_quantity_and_ath_atl() -> None:
     assert "Source: Binance" in message
 
 
-
 def test_rank_is_hidden_for_alpha_and_prep_outputs() -> None:
     snapshot = MarketSnapshot(
         symbol="BTC",
