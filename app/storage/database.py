@@ -282,7 +282,10 @@ class Database:
             (exchange.lower(), market_type, str(item["symbol"]).upper(),
              str(item["base"]).upper(), str(item["quote"]).upper())
             for item in listings
-            if item.get("symbol") and item.get("base") and item.get("quote")
+            if isinstance(item, dict)
+            and item.get("symbol")
+            and item.get("base")
+            and item.get("quote")
         ]
         if not values:
             return 0
