@@ -1,4 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
+
 from app.trackers.alpha_tge import TGE
 from app.trackers.booster import BoosterCampaign
 from app.trackers.calculations import countdown, remaining_quota
@@ -17,11 +19,61 @@ def _usd(bnb_amount: Decimal | None, bnb_usd: Decimal | None) -> str:
     return f"${_fmt(bnb_amount * bnb_usd, 2)}"
 
 
+def _duration(start: str | None, end: str | None) -> str:
+    if not start or not end:
+        return "N/A"
+    try:
+        start_dt = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        end_dt = datetime.fromisoformat(end.replace("Z", "+00:00"))
+        seconds = max(0, int((end_dt - start_dt).total_seconds()))
+    except ValueError:
+        return "N/A"
+    hours, remainder = divmod(seconds, 3600)
+    minutes = remainder // 60
+    return f"{hours}h {minutes}m"
+
+
+def _oversubscribed(tge: TGE) -> bool:
+    return tge.oversub_multiple is not None and tge.oversub_multiple > 1
+
+
+def render_tge_detected(tge: TGE) -> str:
+    over = _oversubscribed(tge)
+    lines = [
+        "🪂 TGE DETECTED", "",
+        "━━━━━━━━━━━━━━━━━━━━", "",
+        "📋 TGE DETAILS", "",
+        f"🪙 Token: {tge.token}",
+        f"📄 Contract: {tge.contract}",
+        f"🎁 Offering: {_fmt(tge.offering)}",
+        f"💲 Token Price: {_fmt(tge.token_price_bnb)} BNB ≈ {_usd(tge.token_price_bnb, tge.bnb_usd)}",
+        f"🎯 Target Raise: {_fmt(tge.target_bnb, 4)} BNB ≈ {_usd(tge.target_bnb, tge.bnb_usd)}",
+        f"👤 User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
+        "",
+        "━━━━━━━━━━━━━━━━━━━━", "",
+        f"🎯 Required Alpha Points: {tge.required_points if tge.required_points is not None else 'N/A'}",
+        f"💰 Cost: {_fmt(tge.cost)}",
+        f"⚡️ TGE Type: {'Oversubscribed' if over else (tge.campaign_type or 'N/A')}",
+    ]
+    if over:
+        lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
+    else:
+        lines.append(f"🎟 Available Slots: {tge.slots if tge.slots is not None else 'N/A'}")
+    lines += [
+        "",
+        "━━━━━━━━━━━━━━━━━━━━", "",
+        f"⏳ Duration: {_duration(tge.start_utc, tge.end_utc)}",
+        f"⌛️ Time Left: {countdown(tge.end_utc)}", "",
+        f"🟢 Start: {tge.start_utc or 'N/A'}",
+        f"🔴 End: {tge.end_utc or 'N/A'}", "",
+        f"🔎 View on BSCscan: https://bscscan.com/address/{tge.contract}",
+    ]
+    return "\n".join(lines)
+
+
 def render_tge_started(tge: TGE) -> str:
-    oversubscribed = bool(
-        tge.oversub_multiple is not None and tge.oversub_multiple > 1
-    )
-    kind = "Oversubscribed" if oversubscribed else (tge.campaign_type or "N/A")
+    over = _oversubscribed(tge)
+    kind = "Oversubscribed" if over else (tge.campaign_type or "N/A")
     lines = [
         "🚀 TGE STARTED", "",
         "━━━━━━━━━━━━━━━━━━━━", "",
@@ -31,25 +83,29 @@ def render_tge_started(tge: TGE) -> str:
         f"⚡️ Type: {kind}",
         f"🎯 Required Alpha Points: {tge.required_points if tge.required_points is not None else 'N/A'}",
         f"💰 Cost: {_fmt(tge.cost)}",
+    ]
+    if over:
+        lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
+    else:
+        lines.append(f"🎟 Slots: {tge.slots if tge.slots is not None else 'N/A'}")
+    lines += [
+        f"👥 Total Participants: {tge.participants if tge.participants is not None else 'N/A'}",
         "",
         "━━━━━━━━━━━━━━━━━━━━", "",
         "💰 ALLOCATION DETAILS", "",
-        f"🎁 Offering: {_fmt(tge.offering)} {tge.token.split()[-1] if ' ' in tge.token else ''}".rstrip(),
+        f"🎁 Offering: {_fmt(tge.offering)}",
         f"🎯 Target Raised: {_fmt(tge.target_bnb, 4)} BNB",
         f"👤 Per User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
-        f"💹 BNB Price: {_usd(Decimal('1'), tge.bnb_usd)}",
-        "",
+        f"💹 BNB Price: {_usd(Decimal('1'), tge.bnb_usd)}", "",
         f"🟢 Start: {tge.start_utc or 'N/A'}",
         f"🔴 End: {tge.end_utc or 'N/A'}",
     ]
-    if oversubscribed and tge.oversub_multiple is not None:
-        lines.insert(9, f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
     return "\n".join(lines)
 
 
 def render_tge_live(tge: TGE) -> str:
     oversub = tge.oversub_multiple
-    is_over = oversub is not None and oversub > 1
+    is_over = _oversubscribed(tge)
     lines = ["🚀 Binance TGE Live Details", ""]
     if not is_over and tge.target_bnb and tge.raised_bnb is not None:
         progress = max(0, min(100, float(tge.raised_bnb / tge.target_bnb * 100)))
@@ -130,7 +186,7 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
              if per_winner is not None else f"🎁 Reward: N/A {group.reward_currency}"),
             (f"🧮 Total allocated: {_fmt(total_allocated, 6)} {group.reward_currency}"
              if total_allocated is not None else "🧮 Total allocated: N/A"),
-            (f"🎲 Random-winner estimate: {'Yes' if group.random_winners else 'No'}"),
+            f"🎲 Random-winner estimate: {'Yes' if group.random_winners else 'No'}",
         ]
         if group.slots is not None and group.winner_count is not None:
             remaining = remaining_quota(group.slots, group.winner_count)
