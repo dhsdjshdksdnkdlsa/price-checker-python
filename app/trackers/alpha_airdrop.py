@@ -3,7 +3,7 @@
 import html
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.services.formatting import utc_time
 
@@ -106,7 +106,7 @@ def render_completion(item: AlphaAirdrop) -> str:
         f"🌐 Network: {item.network or 'N/A'}\n"
         f"📄 Contract: {item.contract or 'N/A'}\n"
         "📊 Claimed: 100%\n\n"
-        f"🏁 End Time: {utc_time(item.end_utc)}"
+        f"🏁 End Time: {utc_time(item.end_utc or datetime.now(UTC).isoformat())}"
     )
 
 
