@@ -2,9 +2,9 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from app.trackers.alpha_tge import TGE
-from app.trackers.booster import RewardGroup
+from app.trackers.booster import BoosterCampaign, RewardGroup
 from app.trackers.calculations import countdown
-from app.trackers.rendering import render_tge_live
+from app.trackers.rendering import render_tge_live, render_booster_campaign
 
 
 def test_fsfc_tge_uses_fixed_token_price() -> None:
@@ -52,3 +52,17 @@ def test_tge_live_render_contains_time_left() -> None:
         campaign_type="FSFC", end_utc="2026-12-05T00:00:00Z",
     )
     assert "Time Left" in render_tge_live(tge)
+
+
+def test_booster_render_uses_verified_usdc_usd_rate() -> None:
+    campaign = BoosterCampaign(
+        name="Test", reward_groups=[
+            RewardGroup(task_names=["Task 1"], reward_pool=Decimal("100"),
+                        slots=10, winner_count=10)
+        ],
+        ends_utc="2026-12-05T00:00:00Z", live_verified=True,
+        usdc_usd=Decimal("0.999"),
+    )
+    rendered = render_booster_campaign(campaign)
+    assert "10 USDC (~$9.99)" in rendered
+    assert "Time Left" in rendered
