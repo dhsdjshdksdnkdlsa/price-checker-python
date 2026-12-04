@@ -76,9 +76,7 @@ class MarketService:
         # while keeping the total wait bounded by one timeout window.
         async def lookup(provider):
             try:
-                return await asyncio.wait_for(
-                    provider.lookup(symbol), timeout=timeout_seconds
-                )
+                return await asyncio.wait_for(provider.lookup(symbol), timeout=timeout_seconds)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
