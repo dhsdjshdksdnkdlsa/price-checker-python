@@ -244,6 +244,34 @@ class AlphaTgeLifecycle:
             tge.participants = merged_participants
             await self.ingest(record["campaign_id"], tge, record["status"], notify=False)
 
+    async def refresh_time_status(self, now: datetime | None = None) -> None:
+        current = now or datetime.now(UTC)
+        records = await self.campaigns.list_verified(TRACKER, ("upcoming", "active"))
+        for record in records:
+            tge = _from_payload(record["payload"])
+            try:
+                start = datetime.fromisoformat(tge.start_utc.replace("Z", "+00:00"))
+                end = datetime.fromisoformat(tge.end_utc.replace("Z", "+00:00"))
+                if start.tzinfo is None:
+                    start = start.replace(tzinfo=UTC)
+                if end.tzinfo is None:
+                    end = end.replace(tzinfo=UTC)
+            except (AttributeError, TypeError, ValueError):
+                continue
+            next_status = "ended" if current >= end else "active" if current >= start else "upcoming"
+            if next_status != record["status"]:
+                await self.ingest(record["campaign_id"], tge, next_status, notify=True)
+
+    async def run_time_status_loop(self, interval_seconds: int = 5) -> None:
+        while True:
+            try:
+                await self.refresh_time_status()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Alpha TGE live time tracker failed")
+            await asyncio.sleep(max(5, interval_seconds))
+
     async def run_onchain_progress_loop(self, interval_seconds: int = 15) -> None:
         while True:
             try:
