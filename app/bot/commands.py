@@ -1,7 +1,10 @@
 import ast
 import operator
 import re
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
+import html
 
 from telegram import Update
 from telegram.constants import ChatType
@@ -185,6 +188,57 @@ async def prep_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await _market_command(update, context, "prep")
 
 
+async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not context.args or context.args[0].lower() not in ("binance", "okx"):
+        await update.effective_message.reply_text(
+            "Usage: /announcement binance [date or topic]\\n"
+            "       /announcement okx [date or topic]"
+        )
+        return
+
+    exchange = context.args[0].lower()
+    query = " ".join(context.args[1:]).strip()
+    published_date = None
+    topic = None
+    if query:
+        cleaned = query.replace(",", " ").strip()
+        formats = ("%d %b %Y", "%d %B %Y", "%d %b", "%d %B", "%Y-%m-%d")
+        for date_format in formats:
+            try:
+                parsed = datetime.strptime(cleaned, date_format)
+                if "%Y" not in date_format:
+                    parsed = parsed.replace(year=datetime.now(ZoneInfo("Asia/Karachi")).year)
+                published_date = parsed.strftime("%Y-%m-%d")
+                break
+            except ValueError:
+                continue
+        if published_date is None:
+            topic = query
+
+    database = context.application.bot_data["database"]
+    rows = await database.search_announcements(
+        exchange, published_date=published_date, topic=topic, limit=20
+    )
+    if not rows:
+        await update.effective_message.reply_text(
+            "No matching archived announcements found. The archive starts collecting "
+            "items while the live scanner is running."
+        )
+        return
+
+    for row in rows:
+        title = html.escape(row["title"])
+        url = html.escape(row["url"], quote=True)
+        message = (
+            f"{title}\\n\\n"
+            f"🕒 {html.escape(row['published_at'])}\\n"
+            f'<a href="{url}">🔗 Open link</a>'
+        )
+        await update.effective_message.reply_text(
+            message, parse_mode="HTML", disable_web_page_preview=True
+        )
+
+
 async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if len(context.args) != 2:
         await update.effective_message.reply_text("Usage: /alert SYMBOL TARGET_PRICE")
@@ -344,6 +398,7 @@ def register_handlers(application: Application) -> None:
     application.add_handler(CommandHandler("alpha", alpha_command))
     application.add_handler(CommandHandler("prep", prep_command))
     application.add_handler(CommandHandler("alert", alert_command))
+    application.add_handler(CommandHandler("announcement", announcement_command))
     application.add_handler(CommandHandler("airdrop", airdrop_command))
     application.add_handler(CommandHandler("TGE", tge_command))
     application.add_handler(CommandHandler("booster", booster_command))
