@@ -317,3 +317,21 @@ class Database:
                 (base.upper(), quote.upper(), market_type),
             )
             return [dict(row) for row in await cursor.fetchall()]
+
+    async def resolve_market_pair(self, raw_pair: str) -> tuple[str, str] | None:
+        """Resolve a concatenated pair against the live exchange catalogue."""
+        value = raw_pair.strip().upper().replace("/", "").replace("-", "").replace("_", "")
+        async with await self.connect() as db:
+            cursor = await db.execute(
+                """SELECT base_asset,quote_asset FROM market_listings
+                   WHERE market_type='spot' AND base_asset || quote_asset=?
+                   ORDER BY CASE exchange
+                     WHEN 'binance' THEN 1 WHEN 'okx' THEN 2 WHEN 'bitget' THEN 3
+                     WHEN 'bybit' THEN 4 WHEN 'mexc' THEN 5 WHEN 'gateio' THEN 6
+                     WHEN 'kucoin' THEN 7 WHEN 'kraken' THEN 8 WHEN 'bingx' THEN 9
+                     WHEN 'coinbase' THEN 10 WHEN 'htx' THEN 11 WHEN 'upbit' THEN 12
+                     WHEN 'weex' THEN 13 ELSE 99 END LIMIT 1""",
+                (value,),
+            )
+            row = await cursor.fetchone()
+            return (str(row["base_asset"]), str(row["quote_asset"])) if row else None
