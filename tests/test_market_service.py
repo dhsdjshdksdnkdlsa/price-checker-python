@@ -55,6 +55,7 @@ async def test_spot_does_not_merge_global_rank_into_exchange_snapshot() -> None:
 
     async def forbidden_global_lookup(_symbol):
         raise AssertionError("global providers must not enrich exchange snapshots")
+
     service._global_lookup = forbidden_global_lookup
     result = await service.spot("BTC")
     assert result is exchange
@@ -67,9 +68,11 @@ async def test_alpha_returns_only_binance_alpha_snapshot() -> None:
     class AlphaProvider:
         async def lookup(self, _symbol):
             return alpha
+
     service.alpha_provider = AlphaProvider()
     async def forbidden_global_lookup(_symbol):
         raise AssertionError("global providers must not enrich Binance Alpha")
+
     service._global_lookup = forbidden_global_lookup
     result = await service.alpha("ABC")
     assert result is alpha
