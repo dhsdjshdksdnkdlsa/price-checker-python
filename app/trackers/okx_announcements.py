@@ -25,7 +25,9 @@ class OKXAnnouncementScanner:
         self._known_subscribers: set[int] = set()
 
     async def _fetch(self) -> list[dict]:
-        payload = await self.http.get_json(API_URL, params={"page": "1"})
+        payload = await self.http.get_json(
+            API_URL, params={"page": "1"}, headers={"Accept-Language": "en-US"}
+        )
         if not isinstance(payload, dict) or payload.get("code") != "0":
             raise RuntimeError("Unexpected OKX announcement API response")
         rows: list[dict] = []
