@@ -1,11 +1,7 @@
 import json
-import logging
 from datetime import datetime, timezone
 
 from app.trackers.binance_wallet import WalletCampaign, ALLOWED_CAMPAIGN_TYPES
-
-logger = logging.getLogger(__name__)
-
 
 ALIASES = {
     "campaign_id": ("campaignId", "campaign_id", "projectId", "id", "slug"),
@@ -87,8 +83,7 @@ class BinanceWalletCampaignParser:
             page_path = page_url.lower()
             associated = (
                 "pre-access" in page_path or "preaccess" in page_path
-                or "binance wallet" in raw
-                or "alpha points" in raw
+                or "binance wallet" in raw or "alpha points" in raw
                 or "trencher badge" in raw
             )
             if not associated:
@@ -96,13 +91,15 @@ class BinanceWalletCampaignParser:
 
             values = {key: _first(row, aliases) for key, aliases in ALIASES.items()}
             campaign_type_raw = str(values["campaign_type"] or "").upper().replace("_", "-")
-            if not campaign_type_raw:
-                campaign_type_raw = "PRE-ACCESS" if (
-                    "pre-access" in page_path or "preaccess" in page_path
-                ) else ""
+            if "PREACCESS" in campaign_type_raw or "PRE-ACCESS" in campaign_type_raw:
+                campaign_type_raw = "PRE-ACCESS"
+            if not campaign_type_raw and (
+                "pre-access" in page_path or "preaccess" in page_path
+            ):
+                campaign_type_raw = "PRE-ACCESS"
             campaign_type = next(
                 (allowed for allowed in ALLOWED_CAMPAIGN_TYPES
-                 if allowed in campaign_type_raw),
+                 if allowed == campaign_type_raw or allowed in campaign_type_raw),
                 None,
             )
             if campaign_type is None:
@@ -111,8 +108,7 @@ class BinanceWalletCampaignParser:
             campaign_id = str(values["campaign_id"] or "")
             if not campaign_id:
                 continue
-            start = _time(values["start"])
-            end = _time(values["end"])
+            start, end = _time(values["start"]), _time(values["end"])
             campaign = WalletCampaign(
                 name=str(values["name"] or "N/A"),
                 campaign_type=campaign_type,
