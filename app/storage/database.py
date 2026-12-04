@@ -84,7 +84,8 @@ class Database:
             await db.commit()
 
     async def connect(self) -> aiosqlite.Connection:
-        db = await aiosqlite.connect(self.path)
+        # Return an unstarted connection; the async context manager starts it once.
+        db = aiosqlite.connect(self.path)
         db.row_factory = aiosqlite.Row
         return db
 
