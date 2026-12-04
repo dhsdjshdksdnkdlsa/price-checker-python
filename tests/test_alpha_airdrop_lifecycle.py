@@ -118,9 +118,9 @@ async def test_postponed_airdrop_sends_unknown_then_verified_start_update(tmp_pa
     assert len(bot.sent) == 2
     assert await lifecycle.ingest("campaign-postponed", verified, status="upcoming")
     assert len(bot.sent) == 2
-    assert bot.sent[1]["text"].startswith("⏸️ ALPHA AIRDROP")
+    assert bot.sent[1]["text"].startswith("⏸️ ALPHA AIRDROP POSTPONED")
     assert "🆕 New Start:" in bot.sent[1]["text"]
-    assert "📋 Status: Pending" in bot.sent[1]["text"]
+    assert "📋 Status: Postponed" in bot.sent[1]["text"]
     assert "🌐 Network: BNB Chain" in bot.sent[1]["text"]
     assert ("📄 Contract: 0x" + "a" * 40) in bot.sent[1]["text"]
 
