@@ -125,7 +125,7 @@ def test_tge_started_render_uses_formatted_utc_and_token_offering() -> None:
         cost=Decimal("1"),
     )
     rendered = render_tge_started(tge)
-    assert "Offering: 20,000,000 EXM" in rendered
+    assert "Total Tokens: 20M" in rendered
     assert "Start: 04 Dec 2026 · 05:00 UTC" in rendered
     assert "End: 04 Dec 2026 · 09:00 UTC" in rendered
 
