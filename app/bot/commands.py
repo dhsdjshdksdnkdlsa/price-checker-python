@@ -271,24 +271,53 @@ async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYP
 
 
 async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if len(context.args) != 2:
-        await update.effective_message.reply_text("Usage: /alert SYMBOL TARGET_PRICE")
+    if len(context.args) not in (2, 3):
+        await update.effective_message.reply_text(
+            "Usage: /alert SYMBOL TARGET_PRICE [above|below]"
+        )
         return
     try:
         symbol, target = context.args[0].upper(), float(context.args[1])
-        if not re.fullmatch(r"[A-Z0-9]{2,20}", symbol) or target <= 0:
+        requested_direction = context.args[2].lower() if len(context.args) == 3 else None
+        if (
+            not re.fullmatch(r"[A-Z0-9]{2,20}", symbol)
+            or target <= 0
+            or requested_direction not in (None, "above", "below")
+        ):
             raise ValueError
     except ValueError:
-        await update.effective_message.reply_text("Enter a valid symbol and positive target price.")
+        await update.effective_message.reply_text(
+            "Enter a valid symbol, positive target, and optional above/below direction."
+        )
         return
     snapshots = await _market_service(context).spot_all(symbol)
-    snapshot = snapshots[0] if snapshots else None
-    if snapshot is None or snapshot.price is None:
+    snapshot = next((item for item in snapshots if item.price is not None), None)
+    if snapshot is None:
         await update.effective_message.reply_text(
             "⚠️ Cannot create alert: current verified spot price is unavailable."
         )
         return
-    direction = "above" if target > snapshot.price else "below"
+    direction = requested_direction or ("above" if target > snapshot.price else "below")
+    already_hit = next(
+        (
+            item for item in snapshots
+            if item.price is not None
+            and (
+                float(item.price) >= target
+                if direction == "above"
+                else float(item.price) <= target
+            )
+        ),
+        None,
+    )
+    if already_hit is not None:
+        await update.effective_message.reply_text(
+            "🔔 PRICE ALERT ALREADY HIT\n\n"
+            f"🪙 {symbol}\n🎯 Target: {target:g} USDT\n"
+            f"💵 Current: {float(already_hit.price):g} USDT\n"
+            f"🔎 Source: {already_hit.source}"
+        )
+        return
     alert_id = await AlertService(context.application.bot_data["database"]).create(
         update.effective_chat.id, update.effective_user.id, symbol, target, direction
     )
