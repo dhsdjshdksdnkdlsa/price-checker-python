@@ -11,7 +11,7 @@ Independent Python 3.12 Telegram bot. This repository is separate from the exist
 - Independent Binance and OKX announcement scanners, with five-second polling, per-chat deduplication and PKT timestamps.
 - Binance Alpha airdrop article extraction, strict required-field verification, five-minute reminders, editable aggregate claim progress and completion handling. Claim progress is derived from distinct outgoing token-transfer recipients; no individual claim alerts are sent.
 - Alpha TGE lifecycle, automatic allocation/refund/oversubscription calculations and /TGE live display. PancakeSwap Pre-Access frontend responses are parsed when the required campaign fields are present.
-- Binance Booster article extraction, dynamic task/reward groups, fixed and random-winner calculations, /booster active display and incoming-token early signals for the dedicated Booster deposit address.
+- Binance Booster article extraction, the exact New Booster Campaign notification (including Deduct, dynamic tasks, fixed quotas, lucky draws, tiers, eligibility, reward calculations and UTC timestamps), /booster active display and incoming-token early signals for the dedicated Booster deposit address. There is no separate Booster Live notification.
 - Read-only Playwright monitoring of the official PancakeSwap Pre-Access portal at pi.pancakeswap.finance. It captures real frontend XHR/fetch JSON responses, stores them in SQLite and extracts Binance Wallet-associated campaign candidates separately from Alpha TGE records.
 - BSC address history monitoring for the configured Alpha airdrop, Alpha TGE/Binance Wallet and Booster addresses. An optional new-block WebSocket wakeup accelerates scans; BscScan polling remains the fallback.
 - SQLite persistence, restart-safe scanner cursors, per-chat notification deduplication, independent supervised tracker tasks and GitHub Actions tests.
@@ -55,7 +55,7 @@ Calculator expressions can be sent as ordinary messages. There is no /calc, /las
 ## Configuration
 
 - TELEGRAM_BOT_TOKEN is required.
-- TELEGRAM_ADMIN_IDS controls admin-only welcome configuration.
+- TELEGRAM_TELEGRAM_ADMIN_IDS controls admin-only welcome configuration.
 - BSC_RPC_URL and BSCSCAN_API_KEY enable BSC history and deposit monitoring. BSC_WSS_URL is optional and enables new-block WebSocket wakeups.
 - COINMARKETCAP_API_KEY is optional; CoinGecko and CoinPaprika are fallback global data sources.
 - DATABASE_PATH controls the SQLite database file.
