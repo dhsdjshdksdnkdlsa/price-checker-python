@@ -1,5 +1,6 @@
 """Binance Alpha airdrop lifecycle validation and formatting."""
 from dataclasses import dataclass
+from datetime import datetime
 from app.services.formatting import utc_time
 
 
@@ -21,10 +22,22 @@ class AlphaAirdrop:
     claimed_percent: float | None = None
 
     def ready_for_announcement(self) -> bool:
-        return all(
-            getattr(self, field) not in (None, "", "TBA", "N/A")
+        if not all(
+            getattr(self, field) not in (None, "", "TBA", "N/A", "UNKNOWN")
             for field in REQUIRED_FIELDS
-        )
+        ):
+            return False
+        if str(self.campaign_type).upper() not in {"FSFC", "PRIORITY"}:
+            return False
+        try:
+            points = int(str(self.required_points).replace(",", ""))
+            slots = int(str(self.total_slots).replace(",", ""))
+            start = datetime.fromisoformat(str(self.start_utc).replace("Z", "+00:00"))
+            if points < 0 or slots <= 0:
+                return False
+            return start.tzinfo is not None
+        except (TypeError, ValueError):
+            return False
 
 
 def _campaign_details(item: AlphaAirdrop) -> str:
