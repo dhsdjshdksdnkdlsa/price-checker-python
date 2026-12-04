@@ -1,4 +1,5 @@
 import html
+import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -223,11 +224,12 @@ def render_booster_live_notification(campaign: BoosterCampaign) -> str:
     rendered = rendered.replace(
         "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🌟 𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘", 1
     )
-    end_line = f"⏳ End Time: {html.escape(utc_time(campaign.ends_utc, detailed=True))}"
-    time_left = f"⌛️ Time Left: {countdown(campaign.ends_utc)}"
     replacement = (
-        f"{time_left}\\n\\n"
+        f"⌛️ Time Left: {countdown(campaign.ends_utc)}\\n"
         f"⏰ Starts: {html.escape(utc_time(campaign.starts_utc, detailed=True))}\\n"
         f"⏳ Ends: {html.escape(utc_time(campaign.ends_utc, detailed=True))}"
     )
-    return rendered.replace(f"{end_line}\\n{time_left}", replacement, 1)
+    return re.sub(
+        r"⏳ End Time: [^\\n]*\\n⌛️ Time Left: [^\\n]*",
+        replacement, rendered, count=1,
+    )
