@@ -103,7 +103,12 @@ class BscAddressScanner:
                 logger.exception("Booster early deposit signal failed for chat %s", chat_id)
 
     async def _store(
-        self, address_key: str, address: str, event_type: str, rows: list[dict]
+        self,
+        address_key: str,
+        address: str,
+        event_type: str,
+        rows: list[dict],
+        notify_alpha_tokens: bool = True,
     ) -> int:
         inserted = 0
         alpha_token_signals = []
@@ -134,7 +139,8 @@ class BscAddressScanner:
                 if cursor.rowcount:
                     inserted += 1
                     if (
-                        address_key == "alpha_airdrop"
+                        notify_alpha_tokens
+                        and address_key == "alpha_airdrop"
                         and event_type == "token_transfer"
                         and str(row.get("to", "")).lower() == address.lower()
                         and (self._token_amount(row) or Decimal("0")) > 0
@@ -163,8 +169,10 @@ class BscAddressScanner:
                     self.explorer.normal_transactions(address, 0),
                     self.explorer.token_transfers(address, 0),
                 )
-                await self._store(name, address, "native_tx", normal)
-                await self._store(name, address, "token_transfer", token)
+                await self._store(name, address, "native_tx", normal, notify_alpha_tokens=False)
+                await self._store(
+                    name, address, "token_transfer", token, notify_alpha_tokens=False
+                )
             await self.database.set_scanner_cursor(name, latest + 1, True)
             logger.info("Established BSC baseline for %s at block %d", name, latest)
             return
