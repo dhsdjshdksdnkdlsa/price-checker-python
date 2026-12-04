@@ -179,7 +179,8 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
             per_winner * winner_count
             if per_winner is not None and winner_count is not None else None
         )
-        reward_line = f"🎁 Reward: {_fmt(per_winner, 6)} {group.reward_currency}"
+        reward_label = "Estimated Reward" if group.random_winners else "Reward"
+        reward_line = f"🎁 {reward_label}: {_fmt(per_winner, 6)} {group.reward_currency}"
         if per_winner is not None and group.reward_currency.upper() == "USDC":
             usd_value = (
                 f"${_fmt(per_winner * campaign.usdc_usd, 2)}"
@@ -197,7 +198,12 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
         if group.slots is not None and group.winner_count is not None:
             remaining = remaining_quota(group.slots, group.winner_count)
             lines.append(f"📦 Remaining quota: {remaining}")
-        lines += ["", "🧮 Calculation:", "Reward pool for this task ÷ winners = reward per winner"]
+        formula = (
+            "Reward pool for this task ÷ random winners = estimated reward per winner"
+            if group.random_winners else
+            "Reward pool for this task ÷ slots = reward per slot"
+        )
+        lines += ["", "🧮 Calculation:", formula]
     lines += [
         "", f"⏳ End Time: {campaign.ends_utc or 'N/A'}",
         f"⌛️ Time Left: {countdown(campaign.ends_utc)}", "",
