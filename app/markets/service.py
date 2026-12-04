@@ -1,6 +1,8 @@
 import logging
 from app.markets.models import MarketSnapshot
 from app.markets.coingecko import CoinGeckoProvider
+from app.markets.coinmarketcap import CoinMarketCapProvider
+from app.markets.coinpaprika import CoinPaprikaProvider
 from app.markets.binance import BinanceSpotProvider
 from app.markets.binance_alpha import BinanceAlphaProvider
 from app.markets.binance_futures import BinanceFuturesProvider
@@ -16,9 +18,11 @@ logger = logging.getLogger(__name__)
 
 
 class MarketService:
-    def __init__(self) -> None:
+    def __init__(self, coinmarketcap_api_key: str = "") -> None:
         self.http = HttpClient()
         self.coingecko = CoinGeckoProvider(self.http)
+        self.coinmarketcap = CoinMarketCapProvider(self.http, coinmarketcap_api_key)
+        self.coinpaprika = CoinPaprikaProvider(self.http)
         self.alpha_provider = BinanceAlphaProvider(self.http)
         self.futures_provider = BinanceFuturesProvider(self.http)
         self.providers = [
@@ -32,9 +36,20 @@ class MarketService:
             KuCoinSpotProvider(self.http),
         ]
 
+    async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
+        for provider in (self.coingecko, self.coinmarketcap, self.coinpaprika):
+            try:
+                result = await provider.lookup(symbol)
+            except Exception:
+                logger.warning("Global market source failed for %s", symbol, exc_info=True)
+                continue
+            if result is not None:
+                return result
+        return None
+
     async def _add_global_rank(self, snapshot: MarketSnapshot) -> MarketSnapshot:
         try:
-            global_data = await self.coingecko.lookup(snapshot.symbol)
+            global_data = await self._global_lookup(snapshot.symbol)
             if global_data is not None:
                 snapshot.rank = global_data.rank
         except Exception:
@@ -50,11 +65,7 @@ class MarketService:
                 continue
             if snapshot is not None:
                 return await self._add_global_rank(snapshot)
-        try:
-            return await self.coingecko.lookup(symbol)
-        except Exception:
-            logger.exception("CoinGecko fallback failed for %s", symbol)
-            return None
+        return await self._global_lookup(symbol)
 
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
         try:
