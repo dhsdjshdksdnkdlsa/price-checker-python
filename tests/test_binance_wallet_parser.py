@@ -19,6 +19,7 @@ async def test_parser_saves_only_complete_pre_access_campaigns(tmp_path) -> None
                 "campaignId": "paccess-001",
                 "campaignName": "Example Pre-Access",
                 "campaignType": "PRE_ACCESS",
+                "campaignSource": "Binance Wallet",
                 "type": "FSFC",
                 "tokenSymbol": "EXM",
                 "tokenAddress": "0x" + "a" * 40,
