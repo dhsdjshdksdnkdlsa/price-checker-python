@@ -46,3 +46,39 @@ async def test_timed_out_provider_allows_next_exchange() -> None:
         timeout_seconds=0.03,
     )
     assert result is fallback
+
+
+async def test_spot_does_not_merge_global_rank_into_exchange_snapshot() -> None:
+    service = object.__new__(MarketService)
+    exchange = MarketSnapshot(symbol="BTC", price=100, source="Binance")
+    service.providers = [FakeProvider(0, exchange)]
+    async def forbidden_global_lookup(_symbol):
+        raise AssertionError("global providers must not enrich exchange snapshots")
+    service._global_lookup = forbidden_global_lookup
+    result = await service.spot("BTC")
+    assert result is exchange
+    assert result.rank is None
+
+
+async def test_alpha_returns_only_binance_alpha_snapshot() -> None:
+    service = object.__new__(MarketService)
+    alpha = MarketSnapshot(symbol="ABC", price=1.25, source="Binance Alpha")
+    class AlphaProvider:
+        async def lookup(self, _symbol):
+            return alpha
+    service.alpha_provider = AlphaProvider()
+    async def forbidden_global_lookup(_symbol):
+        raise AssertionError("global providers must not enrich Binance Alpha")
+    service._global_lookup = forbidden_global_lookup
+    result = await service.alpha("ABC")
+    assert result is alpha
+    assert result.source == "Binance Alpha"
+
+
+async def test_futures_returns_only_selected_exchange_snapshot() -> None:
+    service = object.__new__(MarketService)
+    futures = MarketSnapshot(symbol="BTC", price=100, source="Binance USDⓈ-M Perpetual")
+    service.futures_providers = [FakeProvider(0, futures)]
+    result = await service.futures("BTC")
+    assert result is futures
+    assert result.source == "Binance USDⓈ-M Perpetual"
