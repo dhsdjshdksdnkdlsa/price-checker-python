@@ -17,11 +17,14 @@ class PancakeSwapFrontendMonitor:
     browser session used to discover the frontend's live campaign data requests.
     """
 
-    def __init__(self, database, interval_seconds: int = 30) -> None:
+    def __init__(self, database, interval_seconds: int = 30,
+                 tge_lifecycle=None, market_service=None) -> None:
         self.database = database
         self.interval_seconds = max(15, interval_seconds)
         self._capture_tasks: set[asyncio.Task] = set()
-        self.campaign_parser = BinanceWalletCampaignParser(database)
+        self.campaign_parser = BinanceWalletCampaignParser(
+            database, tge_lifecycle=tge_lifecycle, market_service=market_service
+        )
 
     async def _capture(self, response) -> None:
         request = response.request
