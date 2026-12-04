@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class UpbitSpotProvider:
@@ -9,7 +10,8 @@ class UpbitSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        market = f"USDT-{symbol.upper()}"
+        symbol, quote = split_pair(symbol)
+        market = f"{quote}-{symbol}"
         try:
             payload = await self.http.get_json(f"{self.BASE}/ticker", params={"markets": market})
             item = payload[0]
@@ -21,6 +23,7 @@ class UpbitSpotProvider:
                 low_24h=float(item["low_price"]),
                 change_24h=float(item["signed_change_rate"]) * 100,
                 source="Upbit",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
