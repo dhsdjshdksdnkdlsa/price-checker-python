@@ -1,0 +1,118 @@
+import asyncio
+import logging
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from app.services.http import HttpClient
+from app.trackers.announcements import Announcement, announcement_heading
+
+logger = logging.getLogger(__name__)
+PKT = ZoneInfo("Asia/Karachi")
+API_URL = "https://www.okx.com/api/v5/support/announcements"
+
+
+class OKXAnnouncementScanner:
+    def __init__(self, bot, database, http: HttpClient | None = None,
+                 interval_seconds: int = 5) -> None:
+        self.bot = bot
+        self.database = database
+        self.http = http or HttpClient(timeout=10)
+        self.interval_seconds = max(5, interval_seconds)
+        self._owns_http = http is None
+        self._baseline_done = False
+
+    async def _fetch(self) -> list[dict]:
+        payload = await self.http.get_json(API_URL, params={"limit": "20"})
+        if not isinstance(payload, dict) or payload.get("code") != "0":
+            raise RuntimeError("Unexpected OKX announcement API response")
+        return [row for row in payload.get("data", []) if isinstance(row, dict)]
+
+    @staticmethod
+    def _article(row: dict) -> Announcement | None:
+        title = str(row.get("title") or "").strip()
+        url = str(row.get("url") or "").strip()
+        published_raw = row.get("pTime") or row.get("businessPTime")
+        if not title or not url:
+            return None
+        try:
+            stamp = int(published_raw) / 1000
+            published = datetime.fromtimestamp(stamp, timezone.utc).astimezone(PKT)
+            published_text = published.strftime("%Y-%m-%d %H:%M:%S PKT")
+        except (TypeError, ValueError, OSError):
+            published_text = "Time unavailable"
+        lowered = title.lower()
+        campaign = any(
+            word in lowered for word in ("campaign", "promotion", "competition", "rewards")
+        )
+        return Announcement("OKX", title, url, published_text, campaign)
+
+    async def _seen(self, key: str) -> bool:
+        async with await self.database.connect() as db:
+            cursor = await db.execute(
+                "SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,)
+            )
+            return await cursor.fetchone() is not None
+
+    async def _mark_seen(self, key: str, sent: bool) -> None:
+        async with await self.database.connect() as db:
+            await db.execute(
+                """INSERT INTO notification_dedup(dedup_key,last_sent_at)
+                   VALUES(?, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
+                   ON CONFLICT(dedup_key) DO UPDATE SET
+                   last_sent_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE last_sent_at END""",
+                (key, int(sent), int(sent)),
+            )
+            await db.commit()
+
+    async def _scan_once(self) -> None:
+        rows = await self._fetch()
+        subscribers = await self.database.get_subscribers()
+        if not self._baseline_done:
+            for row in rows:
+                item = self._article(row)
+                if item:
+                    article_id = str(row.get("pTime") or row.get("url"))
+                    for chat_id in subscribers:
+                        await self._mark_seen(f"okx:{chat_id}:{article_id}", False)
+            self._baseline_done = True
+            logger.info("OKX announcement baseline established for %d chats", len(subscribers))
+            return
+
+        for row in rows:
+            item = self._article(row)
+            if item is None:
+                continue
+            article_id = str(row.get("pTime") or item.url)
+            message = (
+                f"{announcement_heading(item)}\n\n"
+                f"📌 {item.title}\n"
+                f"🕒 {item.published_at}\n\n"
+                f"🔗 Event: <a href=\"{item.url}\">Open Event</a>"
+            )
+            for chat_id in subscribers:
+                key = f"okx:{chat_id}:{article_id}"
+                if await self._seen(key):
+                    continue
+                try:
+                    await self.bot.send_message(
+                        chat_id=chat_id, text=message, parse_mode="HTML",
+                        disable_web_page_preview=True,
+                    )
+                except Exception:
+                    logger.exception("OKX announcement send failed for chat %s", chat_id)
+                    continue
+                await self._mark_seen(key, True)
+
+    async def run(self) -> None:
+        try:
+            while True:
+                try:
+                    await self._scan_once()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("OKX announcement scanner failed")
+                await asyncio.sleep(self.interval_seconds)
+        finally:
+            if self._owns_http:
+                await self.http.close()
