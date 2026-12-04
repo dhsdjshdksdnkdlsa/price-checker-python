@@ -247,7 +247,7 @@ async def booster_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             alpha_points=row.get("alpha_points"), cost=row.get("cost"),
             tasks=row.get("tasks", []), reward_groups=groups,
             starts_utc=row.get("starts_utc"), ends_utc=row.get("ends_utc"),
-            url=row.get("url"), live_verified=True,
+            url=row.get("url"), live_verified=True, usdc_usd=_decimal(row.get("usdc_usd")),
         )
         await update.effective_message.reply_text(render_booster_campaign(campaign))
 
