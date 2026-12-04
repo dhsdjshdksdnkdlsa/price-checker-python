@@ -148,3 +148,24 @@ async def test_early_alpha_token_contract_signal_is_deduplicated(tmp_path) -> No
 
     assert await lifecycle.notify_token_contract(contract, "EARLY", "BSC")
     assert len(bot.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_airdrop_time_tracker_activates_at_scheduled_start(tmp_path) -> None:
+    database = Database(str(tmp_path / "airdrop-time.sqlite3"))
+    await database.initialize()
+    await database.register_subscriber(-1005, "supergroup", "Alpha time group")
+    bot = FakeBot()
+    lifecycle = AlphaAirdropLifecycle(database, bot)
+    await lifecycle.initialize()
+    start = datetime.now(UTC) + timedelta(hours=1)
+    await lifecycle.ingest(
+        "campaign-time", complete_item(start), status="upcoming", notify=False
+    )
+
+    await lifecycle.refresh_time_status(now=start + timedelta(minutes=1))
+
+    record = await database.get_active_campaigns("alpha_airdrop")
+    assert len(record) == 1
+    assert record[0]["token"] == "SAMPLE"
+    assert any("NEW airdrop detect" in item["text"] for item in bot.sent)
