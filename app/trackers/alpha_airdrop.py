@@ -94,12 +94,12 @@ def render_postponed(item: AlphaAirdrop) -> str:
 
 def render_postponed_time_update(item: AlphaAirdrop) -> str:
     return (
-        "⏸️ ALPHA AIRDROP\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
+        "⏸️ ALPHA AIRDROP POSTPONED\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
         f"🪙 Token: {item.token or 'N/A'}\n"
         f"🌐 Network: {item.network or 'N/A'}\n"
         f"📄 Contract: {item.contract or 'N/A'}\n"
         f"🆕 New Start: {utc_time(item.start_utc)}\n"
-        "📋 Status: Pending"
+        "📋 Status: Postponed"
     )
 
 
