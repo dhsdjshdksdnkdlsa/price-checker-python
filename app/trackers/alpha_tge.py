@@ -32,7 +32,11 @@ class TGE:
     def allocation(self, contribution: Decimal) -> Decimal | None:
         if self.token_price_bnb is None or self.token_price_bnb <= 0:
             return None
-        if self.campaign_type and "OVER" in self.campaign_type.upper():
+        is_oversubscribed = (
+            (self.oversub_multiple is not None and self.oversub_multiple > 1)
+            or bool(self.campaign_type and "OVER" in self.campaign_type.upper())
+        )
+        if is_oversubscribed:
             if self.offering is None or self.target_bnb is None or self.raised_bnb is None:
                 return None
             return tge_allocation(
