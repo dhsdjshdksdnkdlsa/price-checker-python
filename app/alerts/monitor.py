@@ -22,6 +22,9 @@ async def watch_price_alerts(
                 if crossed is None:
                     continue
                 price = float(crossed.price)
+                # Close the alert before sending so a repeated hit can never
+                # generate a second notification, even if Telegram send fails.
+                await alerts.mark_triggered(int(alert["id"]))
                 try:
                     await bot.send_message(
                         chat_id=int(alert["chat_id"]),
@@ -33,9 +36,8 @@ async def watch_price_alerts(
                             f"🔎 Source: {crossed.source}"
                         ),
                     )
-                    await alerts.mark_triggered(int(alert["id"]))
                 except Exception:
-                    logger.exception("Failed sending or closing alert %s", alert["id"])
+                    logger.exception("Failed sending one-time alert %s", alert["id"])
         except asyncio.CancelledError:
             raise
         except Exception:
