@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -81,16 +82,19 @@ class AlphaAirdropLifecycle:
                             "SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,)
                         )
                         seen = await cursor.fetchone()
-                        if seen:
-                            continue
-                        await db.execute(
-                            "INSERT INTO notification_dedup(dedup_key) VALUES(?)", (key,)
-                        )
-                        await db.commit()
+                    if seen:
+                        continue
                     try:
                         await self.bot.send_message(chat_id=chat_id, text=notice)
                     except Exception:
                         logger.exception("Alpha points reduction send failed")
+                        continue
+                    async with await self.database.connect() as db:
+                        await db.execute(
+                            "INSERT OR IGNORE INTO notification_dedup(dedup_key) VALUES(?)",
+                            (key,),
+                        )
+                        await db.commit()
         return True
 
     async def check_reminders(self, now: datetime | None = None) -> None:
@@ -136,6 +140,10 @@ class AlphaAirdropLifecycle:
             )
         }, claimed_percent=percent)
         completed = percent >= 100
+        payload["claimed_percent"] = percent
+        await self.database.save_campaign(
+            TRACKER, campaign_id, "ended" if completed else "active", True, payload
+        )
         message = render_completion(item) if completed else render_reminder(item)
         for chat_id in await self.database.get_subscribers():
             delivery = await self.deliveries.get(
@@ -156,7 +164,6 @@ class AlphaAirdropLifecycle:
                 logger.exception("Alpha claim progress edit failed for %s", campaign_id)
 
     async def run_reminder_loop(self, interval_seconds: int = 15) -> None:
-        import asyncio
         while True:
             try:
                 await self.check_reminders()
