@@ -302,10 +302,11 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
             heading += f" ({task_label})"
 
         per_winner = group.reward_per_slot
+        reward_label = "Estimated Reward" if group.random_winners else "Reward"
         reward_text = (
-            f"🎁 Reward: {_fmt(per_winner, 6)} {html.escape(group.reward_currency)}"
+            f"🎁 {reward_label}: {_fmt(per_winner, 6)} {html.escape(group.reward_currency)}"
             if per_winner is not None
-            else f"🎁 Reward: TBA {html.escape(group.reward_currency)}"
+            else f"🎁 {reward_label}: TBA {html.escape(group.reward_currency)}"
         )
         if (
             per_winner is not None
@@ -314,7 +315,27 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
         ):
             reward_text += " (~$" + f"{_fmt(per_winner * campaign.usdc_usd, 2)})"
 
+        denominator = group.winner_count if group.random_winners else group.slots
+        total_allocated = (
+            per_winner * denominator
+            if per_winner is not None and denominator is not None
+            else None
+        )
         lines += ["", heading, "", count_line, reward_text]
+        if total_allocated is not None:
+            allocation_label = (
+                "Estimated Total Allocation" if group.random_winners else "Total Allocation"
+            )
+            allocation_line = (
+                f"🧮 {allocation_label}: {_fmt(total_allocated, 6)} "
+                f"{html.escape(group.reward_currency)}"
+            )
+            if group.reward_currency.upper() == "USDC" and campaign.usdc_usd is not None:
+                allocation_line += " (~$" + _fmt(total_allocated * campaign.usdc_usd, 2) + ")"
+            lines.append(allocation_line)
+        if group.slots is not None and denominator is not None:
+            remaining = remaining_quota(group.slots, denominator)
+            lines.append(f"📦 Remaining Quota: {remaining}")
         if group.eligibility:
             lines.append(f"📌 Eligibility: {html.escape(group.eligibility)}")
         lines += ["", "🧮 Calculation:", formula]
