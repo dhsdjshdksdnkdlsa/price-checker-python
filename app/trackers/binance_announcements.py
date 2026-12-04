@@ -5,6 +5,9 @@ from zoneinfo import ZoneInfo
 
 from app.services.http import HttpClient
 from app.trackers.announcements import Announcement, announcement_heading
+from app.trackers.alpha_airdrop_source import (
+    parse_alpha_airdrop_article, campaign_status,
+)
 
 logger = logging.getLogger(__name__)
 PKT = ZoneInfo("Asia/Karachi")
@@ -15,7 +18,7 @@ CATALOGS = (49, 93)
 
 class BinanceAnnouncementScanner:
     def __init__(self, bot, database, http: HttpClient | None = None,
-                 interval_seconds: int = 5) -> None:
+                 interval_seconds: int = 5, alpha_lifecycle=None) -> None:
         self.bot = bot
         self.database = database
         self.http = http or HttpClient(timeout=10)
@@ -23,6 +26,8 @@ class BinanceAnnouncementScanner:
         self._owns_http = http is None
         self._baseline_done = False
         self._known_subscribers: set[int] = set()
+        self.alpha_lifecycle = alpha_lifecycle
+        self._article_checked_at: dict[str, float] = {}
 
     async def _fetch_catalog(self, catalog_id: int) -> list[dict]:
         payload = await self.http.get_json(
@@ -61,6 +66,40 @@ class BinanceAnnouncementScanner:
         )
         return Announcement("Binance", title, url, published_text, campaign)
 
+    async def _process_alpha_airdrop_articles(
+        self, rows_with_catalog: list[tuple[dict, int]]
+    ) -> None:
+        if self.alpha_lifecycle is None:
+            return
+        loop = asyncio.get_running_loop()
+        for row, catalog_id in rows_with_catalog:
+            title = str(row.get("title") or "")
+            if "alpha" not in title.lower() or "airdrop" not in title.lower():
+                continue
+            code = str(row.get("code") or row.get("id") or "")
+            if not code:
+                continue
+            checked = self._article_checked_at.get(code, 0)
+            if loop.time() - checked < 30:
+                continue
+            self._article_checked_at[code] = loop.time()
+            article = self._article(row, catalog_id)
+            if article is None:
+                continue
+            try:
+                html = await self.http.get_text(
+                    article.url,
+                    headers={"Referer": "https://www.binance.com/en/support/announcement"},
+                )
+                item = parse_alpha_airdrop_article(title, html)
+                if item is None:
+                    continue
+                await self.alpha_lifecycle.ingest(
+                    code, item, campaign_status(item)
+                )
+            except Exception:
+                logger.exception("Could not parse Binance Alpha airdrop article %s", code)
+
     async def _seen(self, key: str) -> bool:
         async with await self.database.connect() as db:
             cursor = await db.execute(
@@ -89,6 +128,8 @@ class BinanceAnnouncementScanner:
                 logger.warning("Binance announcement catalog %s failed: %s", catalog_id, batch)
                 continue
             rows_with_catalog.extend((row, catalog_id) for row in batch)
+
+        await self._process_alpha_airdrop_articles(rows_with_catalog)
 
         subscribers = set(await self.database.get_subscribers())
         new_subscribers = subscribers - self._known_subscribers
