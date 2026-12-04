@@ -1,80 +1,70 @@
 # Price Checker Python
 
-Independent Telegram market-data and campaign-monitoring bot built for Python 3.12.
+Independent Python 3.12 Telegram bot. This repository is separate from the existing Java Paper plugin and does not modify that project.
 
-This repository is separate from the existing Java Paper plugin and previous bot files. Those projects are not modified.
+## Implemented modules
 
-## Current implementation
-
-- Telegram commands: /coin, /alpha, /prep, /alert, /airdrop, /TGE, /booster, /myid, and admin-only /setwelcome.
-- Spot adapters: Binance Alpha, Binance, OKX, Bitget, Bybit, MEXC, Gate.io, KuCoin, CoinGecko, CoinMarketCap (API key), and CoinPaprika.
-- Binance USDⓈ-M perpetual futures adapter.
-- Global market-rank enrichment through CoinGecko, CoinMarketCap, or CoinPaprika.
-- SQLite persistence for alerts, scanner state, announcement destinations, BSC events, and verified campaign records.
-- Persistent price-alert polling.
-- Independent Binance and OKX announcement scanners with five-second polling, baseline protection, deduplication, and PKT timestamps.
-- Telegram groups and channels automatically register when the bot is added; destinations deactivate when the bot is removed.
-- Admin-configured group welcome messages.
-- BSC address-history ingestion for the separately configured Alpha airdrop, TGE, and Booster addresses.
-- Campaign calculation and message-formatting modules for Alpha airdrops, TGE, and Booster.
-
-## Important integration status
-
-This is not yet a production-ready release. The following work still needs implementation and live validation before the campaign commands can report real campaigns:
-
-- Complete exchange coverage for every configured spot and futures priority.
-- Verify current Binance Alpha token-list response fields and exchange behavior against live responses.
-- Verify announcement API parsing and delivery in real Telegram groups/channels.
-- Parse and correlate captured PancakeSwap frontend responses with Binance Wallet campaign lifecycle data; the monitor currently records the actual frontend XHR/fetch JSON responses but does not yet convert them into verified campaign records.\n- Add the remaining campaign-specific source adapters and correlation logic for Alpha airdrops, Alpha TGE, and Booster.
-- Decode and reconcile BSC events with official campaign records; raw transfers are never treated as campaign proof.
-- Test live lifecycle transitions, reminder editing, claim progress, and recovery after restarts.
-- Complete Codespaces integration tests using the user's Telegram token and provider credentials.
-
-Commands intentionally show no active campaign when no verified campaign record exists. They do not invent campaign details or display unverified candidates.
-
-## Requirements
-
-- Python 3.12
-- Telegram bot token from BotFather
-- BSC RPC URL and BscScan API key for address-history monitoring
-- Optional CoinMarketCap API key
+- Telegram bot startup, /myid, /status, /setwelcome, calculator messages and automatic group/channel registration.
+- /coin spot market lookup with the configured priority: Binance Alpha, Binance, OKX, Bitget, Bybit, MEXC, Gate.io, KuCoin, Kraken, BingX, Coinbase, HTX, Upbit, WEEX, CoinGecko, CoinMarketCap and CoinPaprika.
+- /alpha Binance Alpha-only market lookup and /prep perpetual futures lookup. Futures priority includes Binance, OKX, Bitget, Bybit, MEXC, Gate.io, KuCoin, Kraken and BingX.
+- Global market-rank enrichment, quantity calculations and persistent price alerts. Alerts check the nine configured exchanges concurrently.
+- Independent Binance and OKX announcement scanners, with five-second polling, per-chat deduplication and PKT timestamps.
+- Binance Alpha airdrop article extraction, strict required-field verification, five-minute reminders, editable aggregate claim progress and completion handling. Claim progress is derived from distinct outgoing token-transfer recipients; no individual claim alerts are sent.
+- Alpha TGE lifecycle, automatic allocation/refund/oversubscription calculations and /TGE live display. PancakeSwap Pre-Access frontend responses are parsed when the required campaign fields are present.
+- Binance Booster article extraction, dynamic task/reward groups, fixed and random-winner calculations, /booster active display and incoming-token early signals for the dedicated Booster deposit address.
+- Read-only Playwright monitoring of the official PancakeSwap Pre-Access portal at pi.pancakeswap.finance. It captures real frontend XHR/fetch JSON responses, stores them in SQLite and extracts Binance Wallet-associated campaign candidates separately from Alpha TGE records.
+- BSC address history monitoring for the configured Alpha airdrop, Alpha TGE/Binance Wallet and Booster addresses.
+- SQLite persistence, restart-safe scanner cursors, per-chat notification deduplication, independent supervised tracker tasks and GitHub Actions tests.
 
 ## Setup
 
-Create a virtual environment, install requirements.txt, and copy .env.example to .env.
+Requirements: Python 3.12.
 
-On Windows PowerShell:
-    python -m venv .venv
-    .venv\Scripts\Activate.ps1
-    python -m pip install --upgrade pip
-    pip install -r requirements.txt
-    copy .env.example .env
+1. Copy .env.example to .env.
+2. Add the Telegram bot token and any API credentials you intend to use.
+3. Install dependencies:
 
-On Linux/macOS/Codespaces:
-    python -m venv .venv
-    source .venv/bin/activate
-    python -m pip install --upgrade pip
-    pip install -r requirements.txt
-    cp .env.example .env
+       pip install -r requirements.txt
 
-Install the browser used for PancakeSwap frontend network monitoring:\n\n    playwright install chromium\n\nOn a fresh Linux host, install Playwright's required system libraries as well.\n\nSet the required values in .env:
-- TELEGRAM_BOT_TOKEN
-- TELEGRAM_ADMIN_IDS (comma-separated Telegram numeric IDs)
-- BSC_RPC_URL
-- BSCSCAN_API_KEY
+4. Install the Chromium browser used for PancakeSwap frontend monitoring:
 
-Optional:
-- COINMARKETCAP_API_KEY
+       playwright install chromium
 
-Never commit the real .env file or any API credentials.
+   On a fresh Linux host, install Playwright's system dependencies as well.
 
-## Run
+5. Start the bot:
 
-    python -m app
+       python -m app
 
-## Tests
+Never commit .env, Telegram tokens, RPC credentials or API keys.
 
-    pytest -q
-    ruff check app tests --select E9,F63,F7,F82
+## Commands
 
-GitHub Actions runs the same checks on pushes to main and pull requests.
+- /coin BTC or /coin 5 BTC
+- /alpha BTC or /alpha 5 BTC
+- /prep BTC
+- /alert BTC 100000
+- /airdrop
+- /TGE
+- /booster
+- /myid
+- /setwelcome Your welcome message
+
+Calculator expressions can be sent as ordinary messages. There is no /calc, /lastairdrop or /lasttge command, and no announcement-history dump command.
+
+## Configuration
+
+- TELEGRAM_BOT_TOKEN is required.
+- ADMIN_IDS controls admin-only welcome configuration.
+- BSC_RPC_URL and BSCSCAN_API_KEY enable BSC history and deposit monitoring.
+- COINMARKETCAP_API_KEY is optional; CoinGecko and CoinPaprika are fallback global data sources.
+- DATABASE_PATH controls the SQLite database file.
+- Playwright Chromium is required for live PancakeSwap frontend request capture.
+
+## Verification status
+
+GitHub Actions runs the offline test suite and critical Ruff checks on every push. These tests validate parsing, calculations, persistence, deduplication and lifecycle behavior using local or mocked data.
+
+**Live production readiness is not yet confirmed.** Before deployment, the current public exchange endpoints, Binance/OKX announcement schemas, Binance article layouts, PancakeSwap Pre-Access network payloads and BSC event semantics must be exercised in Codespaces with real credentials and live responses. Strict parsers intentionally withhold notifications when required values cannot be verified.
+
+The Binance Wallet parser stores verified campaign candidates separately and correlates eligible Pre-Access TGE records with the Alpha TGE lifecycle. Its campaign-specific public notification layouts remain disabled until those exact formats are defined. The Booster and Alpha airdrop article parsers also need live-page validation; any source-layout mismatch should result in no alert rather than an incomplete alert.
