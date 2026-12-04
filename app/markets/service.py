@@ -114,5 +114,12 @@ class MarketService:
                 return await self._add_global_rank(snapshot)
         return None
 
+    async def price_by_contract(self, contract: str) -> float | None:
+        try:
+            return await self.coingecko.price_by_contract(contract)
+        except Exception:
+            logger.warning("Contract price lookup failed for %s", contract, exc_info=True)
+            return None
+
     async def close(self) -> None:
         await self.http.close()
