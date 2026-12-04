@@ -74,7 +74,7 @@ def render_tge_detected(tge: TGE) -> str:
         f"⚡️ TGE Type: {'Oversubscribed' if over else (tge.campaign_type or 'N/A')}",
     ]
     if over:
-        lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
+        lines.append(f"Oversub: {_fmt(tge.oversub_multiple, 2)}x")
     else:
         lines.append(f"🎟 Available Slots: {_fmt(tge.slots, 0)}")
     lines += [
