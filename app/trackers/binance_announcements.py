@@ -1,3 +1,4 @@
+import html
 import asyncio
 import logging
 from datetime import datetime, timezone
@@ -220,8 +221,8 @@ class BinanceAnnouncementScanner:
             code = str(row.get("code") or row.get("id"))
             message = (
                 f"{announcement_heading(item)}\n\n"
-                f"📌 {item.title}\n🕒 {item.published_at}\n\n"
-                f"🔗 Event: <a href=\"{item.url}\">Open Event</a>"
+                f"📌 {html.escape(item.title)}\n🕒 {item.published_at}\n\n"
+                f'🔗 Event: <a href="{html.escape(item.url, quote=True)}">Open Event</a>'
             )
             for chat_id in subscribers:
                 key = f"binance:{chat_id}:{code}"
