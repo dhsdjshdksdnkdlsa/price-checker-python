@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from app.services.http import HttpClient
 from app.trackers.announcements import Announcement, announcement_heading
-from app.trackers.alpha_airdrop_source import (
+from app.trackers.binance_alpha_airdrop_source import (
     parse_alpha_airdrop_article, campaign_status,
 )
 
