@@ -41,3 +41,35 @@ def test_alpha_article_parser_does_not_fill_missing_fields() -> None:
 
 def test_parser_ignores_non_airdrop_articles() -> None:
     assert parse_alpha_airdrop_article("New Binance Alpha Listing", "<p>Token: SAMPLE</p>") is None
+
+
+def test_alpha_postponement_is_detected_without_a_verified_new_start() -> None:
+    html = """
+    <p>Token: SAMPLE</p>
+    <p>Network: BNB Chain</p>
+    <p>Contract Address: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</p>
+    <p>The airdrop has been postponed. A new start time will be announced later.</p>
+    """
+    item = parse_alpha_airdrop_article("Binance Alpha Airdrop Postponed: SAMPLE", html)
+    assert item is not None
+    assert item.postponed
+    assert campaign_status(item) == "postponed"
+
+
+def test_alpha_postponement_with_verified_new_start_returns_to_upcoming() -> None:
+    html = """
+    <p>Token: SAMPLE</p>
+    <p>Network: BNB Chain</p>
+    <p>Required Alpha Points: 200</p>
+    <p>Cost: 10 USDT</p>
+    <p>Type: FSFC</p>
+    <p>Total Slots: 100,000</p>
+    <p>Airdrop Start: 05 Dec 2026 · 09:00 UTC</p>
+    <p>Contract Address: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</p>
+    <p>Previously postponed, now rescheduled.</p>
+    """
+    item = parse_alpha_airdrop_article("Binance Alpha Airdrop Postponed: SAMPLE", html)
+    assert item is not None
+    assert not item.postponed
+    assert item.ready_for_announcement()
+    assert campaign_status(item) == "upcoming"
