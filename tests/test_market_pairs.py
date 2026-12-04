@@ -1,3 +1,5 @@
+import pytest
+
 from app.markets.pairs import split_pair
 
 
@@ -13,7 +15,5 @@ def test_explicit_quote_formats_are_accepted() -> None:
 
 
 def test_invalid_pair_is_rejected() -> None:
-    import pytest
-
     with pytest.raises(ValueError):
         split_pair("BTC/USDC/ETH")
