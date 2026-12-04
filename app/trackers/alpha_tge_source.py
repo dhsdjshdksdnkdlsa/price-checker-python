@@ -41,6 +41,11 @@ def _first(row, names):
         value = row.get(name)
         if value not in (None, ""):
             return value
+    for child in row.values():
+        if isinstance(child, dict):
+            value = _first(child, names)
+            if value not in (None, ""):
+                return value
     return None
 
 
@@ -176,7 +181,7 @@ class AlphaTgeCampaignParser:
                 required_points=points,
                 cost=cost,
             )
-            status = _status(row.get("status"), start, end)
+            status = _status(_first(row, ("status",)), start, end)
             if await self.lifecycle.ingest(campaign_id, tge, status, notify=notify):
                 saved += 1
         return saved
