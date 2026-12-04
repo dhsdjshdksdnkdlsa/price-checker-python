@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class HTXSpotProvider:
@@ -9,7 +10,8 @@ class HTXSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.lower()}usdt"
+        symbol, quote = split_pair(symbol)
+        pair = f"{symbol.lower()}{quote.lower()}"
         try:
             payload = await self.http.get_json(
                 f"{self.BASE}/market/detail/merged", params={"symbol": pair}
@@ -24,6 +26,7 @@ class HTXSpotProvider:
                 low_24h=float(tick["low"]),
                 change_24h=((price - opening) / opening * 100) if opening else None,
                 source="HTX",
+                quote_asset=quote,
             )
         except (KeyError, TypeError, ValueError):
             return None
