@@ -1,7 +1,9 @@
-import pytest
 from pathlib import Path
 
+import pytest
+
 from app.storage.database import Database
+
 
 @pytest.mark.asyncio
 async def test_database_initializes(tmp_path: Path) -> None:
@@ -14,6 +16,7 @@ async def test_database_initializes(tmp_path: Path) -> None:
         )
         row = await cursor.fetchone()
         assert row is not None
+
 
 @pytest.mark.asyncio
 async def test_announcement_archive_searches_by_date_and_topic(tmp_path: Path) -> None:
