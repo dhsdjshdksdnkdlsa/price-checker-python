@@ -1,4 +1,5 @@
 import logging
+from telegram import Update
 from telegram.ext import Application
 
 from app.config import get_settings
@@ -6,6 +7,7 @@ from app.logging_config import configure_logging
 from app.storage.database import Database
 from app.bot.commands import register_handlers
 from app.trackers.manager import TrackerManager
+from app.trackers.binance_announcements import BinanceAnnouncementScanner
 from app.markets.service import MarketService
 from app.alerts.monitor import watch_price_alerts
 
@@ -24,6 +26,8 @@ async def post_init(application: Application) -> None:
             application.bot, database, market_service, interval_seconds=15
         ),
     )
+    announcement_scanner = BinanceAnnouncementScanner(application.bot, database)
+    manager.register("binance-announcements", announcement_scanner.run)
     await manager.start()
     logger.info("Application startup completed")
 
@@ -63,4 +67,8 @@ def main() -> None:
     application.bot_data["tracker_manager"] = TrackerManager()
 
     logger.info("Starting Price Checker Python bot")
-    application.run_polling(allowed_updates=["message", "callback_query"])
+    application.run_polling(
+        allowed_updates=[
+            Update.MESSAGE, Update.CALLBACK_QUERY, Update.MY_CHAT_MEMBER
+        ]
+    )
