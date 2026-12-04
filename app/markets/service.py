@@ -40,8 +40,8 @@ class MarketService:
         self.coinmarketcap = CoinMarketCapProvider(self.http, coinmarketcap_api_key)
         self.coinpaprika = CoinPaprikaProvider(self.http)
         self.alpha_provider = BinanceAlphaProvider(self.http)
+        # /coin uses regular spot exchanges; Binance Alpha is exclusive to /alpha.
         self.providers = [
-            self.alpha_provider,
             BinanceSpotProvider(self.http),
             OKXSpotProvider(self.http),
             BitgetSpotProvider(self.http),
@@ -71,33 +71,22 @@ class MarketService:
     async def _parallel_priority(
         self, providers, symbol: str, timeout_seconds: float
     ) -> MarketSnapshot | None:
-        tasks = [asyncio.create_task(provider.lookup(symbol)) for provider in providers]
-        try:
-            done, _pending = await asyncio.wait(tasks, timeout=timeout_seconds)
-            # Preserve configured source priority among responses received within the
-            # common deadline. A slow first exchange cannot delay every fallback.
-            for provider, task in zip(providers, tasks):
-                if task not in done:
-                    continue
-                try:
-                    snapshot = task.result()
-                except Exception as exc:
-                    logger.warning(
-                        "Market source %s failed for %s: %r",
-                        provider.__class__.__name__,
-                        symbol,
-                        exc,
-                    )
-                    continue
-                if snapshot is not None:
-                    return snapshot
-            return None
-        finally:
-            for task in tasks:
-                if not task.done():
-                    task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-
+        # Strictly query in configured order. Never let a faster fallback beat
+        # a higher-priority exchange that is still responding.
+        for provider in providers:
+            try:
+                snapshot = await asyncio.wait_for(
+                    provider.lookup(symbol), timeout=timeout_seconds
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Market source %s failed for %s: %r",
+                    provider.__class__.__name__, symbol, exc
+                )
+                continue
+            if snapshot is not None and snapshot.price is not None:
+                return snapshot
+        return None
     async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
         providers = (self.coingecko, self.coinmarketcap, self.coinpaprika)
         return await self._parallel_priority(providers, symbol, timeout_seconds=1.0)
@@ -122,7 +111,7 @@ class MarketService:
 
     async def spot_all(self, symbol: str) -> list[MarketSnapshot]:
         """Fetch all alert-monitored exchanges concurrently within a bounded wait."""
-        providers = self.providers[1:10]
+        providers = self.providers[:9]
         tasks = [asyncio.create_task(provider.lookup(symbol)) for provider in providers]
         try:
             done, _pending = await asyncio.wait(tasks, timeout=3.0)
