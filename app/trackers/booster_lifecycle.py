@@ -41,7 +41,8 @@ def _verified(campaign: BoosterCampaign) -> bool:
         campaign.name, campaign.reward_pool, campaign.alpha_points, campaign.cost,
         campaign.starts_utc, campaign.ends_utc, campaign.url,
     )
-    if any(value is None or str(value).strip().upper() in {"", "N/A", "TBA", "UNKNOWN"} for value in required):
+    if any(value is None or str(value).strip().upper() in {"", "N/A", "TBA", "UNKNOWN"}
+           for value in required):
         return False
     if not campaign.url.startswith(("https://", "http://")):
         return False
@@ -76,3 +77,45 @@ def _verified(campaign: BoosterCampaign) -> bool:
             if campaign.usdc_usd is None or campaign.usdc_usd <= 0:
                 return False
     return True
+
+
+class BoosterLifecycle:
+    def __init__(self, database, bot) -> None:
+        self.database = database
+        self.bot = bot
+        self.campaigns = CampaignStore(database)
+        self.deliveries = DeliveryStore(database)
+
+    async def initialize(self) -> None:
+        await self.deliveries.initialize()
+
+    async def ingest(self, campaign_id: str, campaign: BoosterCampaign,
+                     status: str, notify: bool = True) -> bool:
+        if status not in {"upcoming", "active", "ended"}:
+            raise ValueError("Booster status must be upcoming, active or ended")
+        verified = _verified(campaign)
+        payload = _to_payload(campaign)
+        await self.database.save_campaign(
+            TRACKER, campaign_id, status if verified else "pending", verified, payload
+        )
+        if not verified:
+            return False
+        if status != "active" or not notify:
+            return True
+
+        campaign.live_verified = True
+        message = render_booster_live_notification(campaign)
+        for chat_id in await self.database.get_subscribers():
+            if await self.deliveries.get(TRACKER, campaign_id, chat_id, "new_live"):
+                continue
+            try:
+                sent = await self.bot.send_message(
+                    chat_id=chat_id, text=message, parse_mode="HTML",
+                    disable_web_page_preview=True,
+                )
+                await self.deliveries.save(
+                    TRACKER, campaign_id, chat_id, sent.message_id, "new_live"
+                )
+            except Exception:
+                logger.exception("New Booster Live notification failed for %s", campaign_id)
+        return True
