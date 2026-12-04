@@ -17,8 +17,10 @@ from app.markets.mexc_futures import MEXCFuturesProvider
 from app.markets.gateio import GateIOSpotProvider
 from app.markets.gateio_futures import GateIOFuturesProvider
 from app.markets.kucoin import KuCoinSpotProvider
+from app.markets.kucoin_futures import KuCoinFuturesProvider
 from app.markets.kraken import KrakenSpotProvider
 from app.markets.bingx import BingXSpotProvider
+from app.markets.bingx_futures import BingXFuturesProvider
 from app.markets.coinbase import CoinbaseSpotProvider
 from app.markets.htx import HTXSpotProvider
 from app.markets.upbit import UpbitSpotProvider
@@ -58,6 +60,8 @@ class MarketService:
             BybitFuturesProvider(self.http),
             MEXCFuturesProvider(self.http),
             GateIOFuturesProvider(self.http),
+            KuCoinFuturesProvider(self.http),
+            BingXFuturesProvider(self.http),
         ]
 
     async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
