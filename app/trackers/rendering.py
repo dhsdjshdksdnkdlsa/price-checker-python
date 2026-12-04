@@ -95,6 +95,11 @@ def render_tge_detected(tge: TGE) -> str:
 def render_tge_started(tge: TGE) -> str:
     over = _oversubscribed(tge)
     kind = "Oversubscribed" if over else "FSFC"
+    estimated_usd = (
+        f"${_fmt(tge.token_price_bnb * tge.bnb_usd, 4)}"
+        if tge.token_price_bnb is not None and tge.bnb_usd is not None
+        else "N/A"
+    )
     lines = [
         "🚀 Binance Alpha TGE Started",
         "",
@@ -104,14 +109,6 @@ def render_tge_started(tge: TGE) -> str:
         "",
         f"🪙 Token: {tge.token}",
         f"💎 Total Tokens: {_token_total(tge.offering)}",
-        f"⚡️ Type: {kind}",
-        f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
-    ]
-    if not over:
-        lines.append(f"🎟️ Slots: {_fmt(tge.slots, 0)}")
-    else:
-        lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
-    lines += [
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
@@ -119,8 +116,15 @@ def render_tge_started(tge: TGE) -> str:
         "",
         f"🎯 Target Raise: {_fmt(tge.target_bnb, 4)} BNB",
         f"👤 User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
-        f"💰 Est. Price: {_fmt(tge.token_price_bnb)} BNB (~{_usd(tge.token_price_bnb, tge.bnb_usd)})",
-        f"💹 BNB Price: {_usd(Decimal('1'), tge.bnb_usd)}",
+        f"💰 Est. Price: {_fmt(tge.token_price_bnb)} BNB (~{estimated_usd})",
+        f"⚡️ Type: {kind}",
+        f"🎯 Required Points: {_fmt(tge.required_points, 0)}",
+    ]
+    if not over:
+        lines.append(f"🎟️ Slots: {_fmt(tge.slots, 0)}")
+    else:
+        lines.append(f"Oversub: {_fmt(tge.oversub_multiple, 2)}x")
+    lines += [
         f"👥 Total Participants: {_fmt(tge.participants, 0)}",
         "",
         f"🟢 Start: {utc_time(tge.start_utc)}",
