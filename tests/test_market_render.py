@@ -1,6 +1,7 @@
 from app.markets.models import MarketSnapshot
 from app.markets.render import render_market
 
+
 def test_market_message_shows_global_rank_quantity_and_ath_atl() -> None:
     snapshot = MarketSnapshot(
         symbol="BTC",
@@ -21,6 +22,7 @@ def test_market_message_shows_global_rank_quantity_and_ath_atl() -> None:
     assert "24h ATL: $99,000" in message
     assert "Source: Binance" in message
 
+
 def test_rank_is_hidden_for_alpha_and_prep_outputs() -> None:
     snapshot = MarketSnapshot(
         symbol="BTC",
@@ -32,6 +34,7 @@ def test_rank_is_hidden_for_alpha_and_prep_outputs() -> None:
     assert "BTC / USDT" in message
     assert "Rank" not in message
     assert "Global rank" not in message
+
 
 def test_market_message_displays_requested_quote_asset() -> None:
     snapshot = MarketSnapshot(
