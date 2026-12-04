@@ -128,3 +128,36 @@ def test_tge_started_render_uses_formatted_utc_and_token_offering() -> None:
     assert "Offering: 20,000,000 EXM" in rendered
     assert "Start: 04 Dec 2026 · 05:00 UTC" in rendered
     assert "End: 04 Dec 2026 · 09:00 UTC" in rendered
+
+
+def test_lucky_draw_notification_uses_random_winner_calculation() -> None:
+    from decimal import Decimal
+    from app.trackers.booster import BoosterCampaign, RewardGroup
+    from app.trackers.rendering import render_booster_campaign_notification
+
+    campaign = BoosterCampaign(
+        name="Lucky Booster",
+        reward_pool="1000 USDC",
+        alpha_points="10",
+        cost="1",
+        tasks=["Task 1: Join the community"],
+        reward_groups=[
+            RewardGroup(
+                task_names=["Task 1"],
+                reward_pool=Decimal("1000"),
+                reward_currency="USDC",
+                winner_count=50,
+                random_winners=True,
+            )
+        ],
+        starts_utc="2026-12-04T10:00:00Z",
+        ends_utc="2026-12-04T12:00:00Z",
+        url="https://example.com/booster",
+        live_verified=True,
+        usdc_usd=Decimal("1"),
+    )
+    message = render_booster_campaign_notification(campaign)
+    assert "🎲 LUCKY DRAW" in message
+    assert "👥 Winners: 50 random users" in message
+    assert "Estimated Reward: 20 USDC (~$20)" in message
+    assert "Allocation ÷ winners = reward per winner" in message
