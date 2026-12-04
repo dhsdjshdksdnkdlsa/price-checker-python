@@ -2,6 +2,7 @@ import asyncio
 import html
 import json
 import logging
+import re
 from decimal import Decimal, InvalidOperation
 
 from app.blockchain.bsc import BscRpc
@@ -22,22 +23,22 @@ class BscAddressScanner:
     """Stores watched BSC address history and emits Booster incoming-deposit signals."""
 
     def __init__(self, database, rpc_url: str, bscscan_key: str,
-                 interval_seconds: int = 20, bot=None) -> None:
+                 interval_seconds: int = 20, bot=None, market_service=None) -> None:
         self.database = database
         self.rpc = BscRpc(rpc_url) if rpc_url else None
         self.explorer = BscScanClient(bscscan_key) if bscscan_key else None
         self.interval_seconds = max(15, interval_seconds)
         self.bot = bot
+        self.market_service = market_service
 
     @staticmethod
-    def _token_amount(row: dict) -> str:
+    def _token_amount(row: dict) -> Decimal | None:
         try:
             value = Decimal(str(row["value"]))
             decimals = int(row.get("tokenDecimal", "0"))
-            amount = value / (Decimal(10) ** decimals)
-            return f"{amount:,.8f}".rstrip("0").rstrip(".")
+            return value / (Decimal(10) ** decimals)
         except (KeyError, InvalidOperation, TypeError, ValueError):
-            return "N/A"
+            return None
 
     async def _send_booster_deposit_signal(self, row: dict) -> None:
         if self.bot is None:
@@ -46,19 +47,33 @@ class BscAddressScanner:
         if str(row.get("to", "")).lower() != address:
             return
         contract = str(row.get("contractAddress") or "")
+        if not re.fullmatch(r"0x[a-fA-F0-9]{40}", contract):
+            return
         symbol = str(row.get("tokenSymbol") or "").strip()
-        if not symbol or not contract.startswith("0x") or len(contract) != 42:
+        if not symbol:
             return
         token_name = html.escape(str(row.get("tokenName") or symbol))
         token_symbol = html.escape(symbol)
-        amount = self._token_amount(row)
+        amount_value = self._token_amount(row)
+        amount = (
+            f"{amount_value:,.8f}".rstrip("0").rstrip(".")
+            if amount_value is not None else "N/A"
+        )
+        price = (
+            await self.market_service.price_by_contract(contract)
+            if self.market_service is not None else None
+        )
+        estimated = (
+            f"${amount_value * Decimal(str(price)):,.2f}"
+            if amount_value is not None and price is not None else "N/A"
+        )
         message = (
             "🚨 Binance Booster — Early Signal Detected 🚨\n\n"
             "━━━━━━━━━━━━━━━━━━━━\n\n"
             "Details :\n\n"
             f"🪙 Token: {token_name} ({token_symbol})\n"
             f"📦 Deposited: {amount} {token_symbol}\n"
-            "💵 Est. Value: N/A\n"
+            f"💵 Est. Value: {estimated}\n"
             f"📄 Contract: <code>{html.escape(contract)}</code>\n\n"
             f'🔍 <a href="https://bscscan.com/token/{contract}">Verify on BSCscan</a>'
         )
