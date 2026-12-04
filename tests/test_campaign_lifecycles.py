@@ -11,6 +11,12 @@ from app.trackers.booster_lifecycle import BoosterLifecycle
 from app.trackers.rendering import render_tge_ended, render_tge_started
 
 
+class FakeMarketService:
+    async def spot(self, symbol):
+        assert symbol == "BNB"
+        return SimpleNamespace(price=777.0)
+
+
 class FakeBot:
     def __init__(self) -> None:
         self.sent = []
@@ -26,7 +32,7 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
     await database.initialize()
     await database.register_subscriber(-2001, "supergroup", "TGE group")
     bot = FakeBot()
-    lifecycle = AlphaTgeLifecycle(database, bot)
+    lifecycle = AlphaTgeLifecycle(database, bot, FakeMarketService())
     await lifecycle.initialize()
     tge = TGE(
         token="SAMPLE",
@@ -55,6 +61,10 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
 
     await lifecycle.ingest("tge-1", tge, "active")
     assert len(bot.sent) == 2
+
+    assert await lifecycle.ingest("tge-1", tge, "ended")
+    assert len(bot.sent) == 3
+    assert "💹 BNB Price: $777" in bot.sent[2]["text"]
 
 
 @pytest.mark.asyncio
