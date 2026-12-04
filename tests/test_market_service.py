@@ -103,3 +103,50 @@ async def test_priority_lookup_is_bounded_by_one_timeout_window() -> None:
     elapsed = asyncio.get_running_loop().time() - started
     assert result is preferred
     assert elapsed < 0.14
+
+
+async def test_priority_lookup_attempts_binance_before_fallbacks() -> None:
+    service = object.__new__(MarketService)
+    calls = []
+
+    class OrderedProvider:
+        def __init__(self, name, result):
+            self.name = name
+            self.result = result
+
+        async def lookup(self, _symbol):
+            calls.append(self.name)
+            return self.result
+
+    binance = MarketSnapshot(symbol="BTC", price=100, source="Binance")
+    okx = MarketSnapshot(symbol="BTC", price=101, source="OKX")
+    result = await service._priority_lookup(
+        [OrderedProvider("Binance", binance), OrderedProvider("OKX", okx)],
+        "BTC",
+    )
+
+    assert result is binance
+    assert calls == ["Binance"]
+
+
+async def test_priority_lookup_uses_fallback_only_after_binance_fails() -> None:
+    service = object.__new__(MarketService)
+    calls = []
+
+    class OrderedProvider:
+        def __init__(self, name, result):
+            self.name = name
+            self.result = result
+
+        async def lookup(self, _symbol):
+            calls.append(self.name)
+            return self.result
+
+    okx = MarketSnapshot(symbol="BTC", price=101, source="OKX")
+    result = await service._priority_lookup(
+        [OrderedProvider("Binance", None), OrderedProvider("OKX", okx)],
+        "BTC",
+    )
+
+    assert result is okx
+    assert calls == ["Binance", "OKX"]
