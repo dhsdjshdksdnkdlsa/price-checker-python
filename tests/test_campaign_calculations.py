@@ -78,3 +78,10 @@ def test_tge_uses_live_oversubscription_even_if_source_type_says_fsfc() -> None:
     assert allocation == Decimal("100")
     assert cost == Decimal("1")
     assert returned == Decimal("9")
+
+
+def test_random_winner_reward_is_not_guessed_without_winner_count() -> None:
+    group = RewardGroup(
+        reward_pool=Decimal("500"), slots=100, random_winners=True
+    )
+    assert group.reward_per_slot is None
