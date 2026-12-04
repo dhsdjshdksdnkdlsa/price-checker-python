@@ -120,7 +120,9 @@ class BoosterLifecycle:
                     end = end.replace(tzinfo=UTC)
             except (KeyError, TypeError, ValueError):
                 continue
-            next_status = "ended" if current >= end else "active" if current >= start else "upcoming"
+            next_status = (
+                "ended" if current >= end else "active" if current >= start else "upcoming"
+            )
             if next_status == record["status"]:
                 continue
             groups = [
