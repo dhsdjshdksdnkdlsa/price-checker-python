@@ -1,3 +1,5 @@
+import asyncio
+
 from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
 
@@ -11,7 +13,7 @@ class CoinbaseSpotProvider:
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
         product = f"{symbol.upper()}-USDT"
         try:
-            ticker, stats = await __import__("asyncio").gather(
+            ticker, stats = await asyncio.gather(
                 self.http.get_json(f"{self.BASE}/products/{product}/ticker"),
                 self.http.get_json(f"{self.BASE}/products/{product}/stats"),
             )
