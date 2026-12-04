@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class BitgetFuturesProvider:
@@ -9,11 +10,14 @@ class BitgetFuturesProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}USDT"
+        symbol, quote = split_pair(symbol)
+        if quote not in {"USDT", "USDC"}:
+            return None
+        pair = f"{symbol}{quote}"
         try:
             payload = await self.http.get_json(
                 f"{self.BASE}/api/v2/mix/market/ticker",
-                params={"productType": "USDT-FUTURES", "symbol": pair},
+                params={"productType": f"{quote}-FUTURES", "symbol": pair},
             )
             item = payload.get("data", [])[0]
             return MarketSnapshot(
@@ -25,6 +29,7 @@ class BitgetFuturesProvider:
                 change_24h=float(item["change24h"]) * 100,
                 source="Bitget USDT Perpetual",
                 market_type="perpetual",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
