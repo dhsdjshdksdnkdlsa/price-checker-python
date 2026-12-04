@@ -120,9 +120,10 @@ def _verified(tge: TGE) -> bool:
 
 
 class AlphaTgeLifecycle:
-    def __init__(self, database, bot) -> None:
+    def __init__(self, database, bot, market_service=None) -> None:
         self.database = database
         self.bot = bot
+        self.market_service = market_service
         self.campaigns = CampaignStore(database)
         self.deliveries = DeliveryStore(database)
 
@@ -135,6 +136,14 @@ class AlphaTgeLifecycle:
         previous = await self.campaigns.get(TRACKER, campaign_id)
         payload = _to_payload(tge)
         verified = _verified(tge)
+        if status == "ended" and notify and self.market_service is not None:
+            try:
+                bnb_snapshot = await self.market_service.spot("BNB")
+                if bnb_snapshot is not None and bnb_snapshot.price is not None:
+                    tge.bnb_usd = Decimal(str(bnb_snapshot.price))
+                    payload = _to_payload(tge)
+            except Exception:
+                logger.exception("Could not refresh BNB/USD price for TGE end notification")
         await self.database.save_campaign(
             TRACKER, campaign_id, status if verified else "pending", verified, payload
         )
