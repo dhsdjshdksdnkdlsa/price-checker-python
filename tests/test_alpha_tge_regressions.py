@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.trackers.alpha_tge_source import _decimal, _status, AlphaTgeCampaignParser, TGE_ADDRESS
+from app.trackers.alpha_tge_source import AlphaTgeCampaignParser, TGE_ADDRESS, _decimal, _status
 
 
 def test_decimal_parser_preserves_fractional_and_thousands_values():
