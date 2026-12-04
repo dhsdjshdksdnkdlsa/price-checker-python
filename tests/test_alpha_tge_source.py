@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.trackers.alpha_tge_source import AlphaTgeCampaignParser, TGE_ADDRESS
+from app.trackers.alpha_tge_source import TGE_ADDRESS, AlphaTgeCampaignParser
 
 
 class FakeLifecycle:
