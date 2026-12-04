@@ -6,7 +6,9 @@ def render_market(
     snapshot: MarketSnapshot, quantity: float | None = None, include_rank: bool = False
 ) -> str:
     pair = f"{snapshot.symbol} / {snapshot.quote_asset}"
-    currency = "USD" if snapshot.quote_asset in {"USD", "USDT", "USDC"} else snapshot.quote_asset
+    currency = (
+        "USD" if snapshot.quote_asset in {"USD", "USDT", "USDC"} else snapshot.quote_asset
+    )
     heading = f"🪙 {pair}"
     if include_rank:
         rank = f"Rank #{snapshot.rank}" if snapshot.rank else "Rank N/A"
