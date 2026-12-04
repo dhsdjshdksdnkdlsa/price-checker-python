@@ -47,7 +47,8 @@ async def post_init(application: Application) -> None:
     manager.register(
         "binance-announcements",
         BinanceAnnouncementScanner(
-            application.bot, database, alpha_lifecycle=airdrop_lifecycle
+            application.bot, database, alpha_lifecycle=airdrop_lifecycle,
+            booster_lifecycle=booster_lifecycle, market_service=market_service
         ).run,
     )
     manager.register(
