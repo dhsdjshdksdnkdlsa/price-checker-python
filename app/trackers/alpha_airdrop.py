@@ -57,7 +57,8 @@ class AlphaAirdrop:
 def _campaign_details(item: AlphaAirdrop) -> str:
     return (
         f"🪙 Token: {item.token}\n🌐 Network: {item.network}\n"
-        f"📄 Contract: {item.contract}\n🎯 Required Alpha Points: {item.required_points}\n💰 Cost: {item.cost}\n"
+        f"📄 Contract: {item.contract}\n"
+        f"🎯 Required Alpha Points: {item.required_points}\n💰 Cost: {item.cost}\n"
         f"📋 Type: {item.campaign_type}\n🎟 Total Slots: {item.total_slots}\n"
         f"⏰ Airdrop Start: {utc_time(item.start_utc)}"
     )
