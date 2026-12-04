@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     timezone: str = Field(default="UTC", alias="TIMEZONE")
     coingecko_api_key: str = Field(default="", alias="COINGECKO_API_KEY")
     coinmarketcap_api_key: str = Field(default="", alias="COINMARKETCAP_API_KEY")
-    bsc_rpc_url: str = Field(default="", alias="BSC_RPC_URL")
+    bsc_rpc_url: str = Field(default="https://bsc-dataseed.binance.org", alias="BSC_RPC_URL")
     bsc_wss_url: str = Field(default="", alias="BSC_WSS_URL")
     bscscan_api_key: str = Field(default="", alias="BSCSCAN_API_KEY")
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
