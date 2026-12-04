@@ -44,6 +44,14 @@ def _first(row, names):
     return None
 
 
+def _contains_address(value):
+    if isinstance(value, dict):
+        return any(_contains_address(child) for child in value.values())
+    if isinstance(value, list):
+        return any(_contains_address(child) for child in value)
+    return isinstance(value, str) and value.lower() == TGE_ADDRESS
+
+
 def _decimal(value):
     if value in (None, ""):
         return None
@@ -108,9 +116,7 @@ class AlphaTgeCampaignParser:
         saved = 0
         seen = set()
         for row in _walk(payload):
-            if not any(
-                isinstance(value, str) and value.lower() == TGE_ADDRESS for value in row.values()
-            ):
+            if not _contains_address(row):
                 continue
             values = {key: _first(row, aliases) for key, aliases in ALIASES.items()}
             campaign_id = str(values["id"] or "")
