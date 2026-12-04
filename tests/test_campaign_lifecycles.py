@@ -124,7 +124,7 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
         raised_bnb=Decimal("7794.13"),
         user_cap_bnb=Decimal("6"),
         token_price_bnb=Decimal("0.00038971"),
-        bnb_usd=Decimal("748"),
+        bnb_usd=Decimal("748.5"),
         participants=50000,
         slots=100000,
         start_utc="2026-12-04T09:00:00Z",
@@ -156,5 +156,5 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     ended = render_tge_ended(tge)
     assert "🏁 BINANCE ALPHA TGE ENDED" in ended
     assert "👥 Final Participants: 50,000" in ended
-    assert "💹 BNB Price: $748" in ended
+    assert "💹 BNB Price: $748.5" in ended
     assert "🏁 End Time:" in ended
