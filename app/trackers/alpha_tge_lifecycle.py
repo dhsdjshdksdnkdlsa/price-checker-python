@@ -85,18 +85,23 @@ class AlphaTgeLifecycle:
         if not notify:
             return True
 
-        events: list[tuple[str, str]] = []
         previous_status = previous.get("status") if previous and previous.get("verified") else None
-        if status == "upcoming" and previous_status is None:
-            events.append(("detected", render_tge_detected(tge)))
-        if status == "active" and previous_status != "active":
-            if previous_status is None:
-                events.append(("detected", render_tge_detected(tge)))
-            events.append(("started", render_tge_started(tge)))
-        if status == "ended" and previous_status != "ended":
-            events.append(("ended", render_tge_ended(tge)))
+        if status == "upcoming":
+            event_names = ["detected"]
+        elif status == "active":
+            event_names = ["detected", "started"]
+        elif previous_status in {"upcoming", "active"}:
+            event_names = ["detected", "started", "ended"]
+        else:
+            event_names = ["ended"]
 
-        for event_name, message in events:
+        renderers = {
+            "detected": render_tge_detected,
+            "started": render_tge_started,
+            "ended": render_tge_ended,
+        }
+        for event_name in event_names:
+            message = renderers[event_name](tge)
             for chat_id in await self.database.get_subscribers():
                 if await self.deliveries.get(TRACKER, campaign_id, chat_id, event_name):
                     continue
