@@ -101,10 +101,40 @@ def _decimal(value) -> Decimal | None:
 
 
 def _integer(value) -> int | None:
-    try:
-        return int(str(value).replace(",", "")) if value not in (None, "") else None
-    except (TypeError, ValueError):
-        return None
+    number = _decimal(value)
+    return int(number) if number is not None else None
+
+
+def _verified_wallet_campaign(campaign: WalletCampaign, tge_mode: str) -> bool:
+    if not campaign.is_supported() or campaign.name.strip().upper() in {"", "N/A", "TBA"}:
+        return False
+    if not campaign.token or campaign.token.strip().upper() in {"N/A", "TBA"}:
+        return False
+    if not campaign.contract or not re.fullmatch(r"0x[a-fA-F0-9]{40}", campaign.contract):
+        return False
+    if not campaign.url or not campaign.url.startswith(("https://", "http://")):
+        return False
+    numeric = (
+        _decimal(campaign.allocation), _decimal(campaign.price),
+        _decimal(campaign.target_raise), _decimal(campaign.user_cap),
+        _decimal(campaign.points), _decimal(campaign.cost),
+    )
+    if any(value is None for value in numeric):
+        return False
+    allocation, price, target, cap, points, cost = numeric
+    if min(allocation, price, target, cap) <= 0 or points < 0 or cost < 0:
+        return False
+    if campaign.slots is None or campaign.slots <= 0:
+        return False
+    start = _time(campaign.start_utc)
+    end = _time(campaign.end_utc)
+    if start is None or end is None or end <= start:
+        return False
+    if tge_mode == "OVERSUBSCRIBED":
+        raised = _decimal(campaign.raised)
+        if raised is None or raised <= target:
+            return False
+    return True
 
 
 class BinanceWalletCampaignParser:
@@ -170,24 +200,24 @@ class BinanceWalletCampaignParser:
                 target_raise=str(values["target_raise"]) if values["target_raise"] is not None else None,
                 user_cap=str(values["user_cap"]) if values["user_cap"] is not None else None,
                 points=str(values["points"]) if values["points"] is not None else None,
+                cost=str(values["cost"]) if values["cost"] is not None else None,
+                slots=_integer(values["slots"]),
+                participants=_integer(values["participants"]),
+                raised=str(values["raised"]) if values["raised"] is not None else None,
                 start_utc=start, end_utc=end,
                 url=str(values["url"] or page_url),
             )
-            required = (
-                campaign.token, campaign.contract, campaign.allocation, campaign.price,
-                campaign.target_raise, campaign.user_cap, campaign.points,
-                campaign.start_utc, campaign.end_utc,
-            )
-            verified = campaign.is_supported() and all(
-                value not in (None, "") for value in required
-            )
+            tge_mode = str(values["tge_mode"] or "").upper().replace("_", " ")
+            verified = _verified_wallet_campaign(campaign, tge_mode)
             status = _status(row.get("status"), start, end)
             data = {
                 "name": campaign.name, "campaign_type": campaign.campaign_type,
                 "token": campaign.token, "contract": campaign.contract,
                 "allocation": campaign.allocation, "price": campaign.price,
                 "target_raise": campaign.target_raise, "user_cap": campaign.user_cap,
-                "points": campaign.points, "start_utc": campaign.start_utc,
+                "points": campaign.points, "cost": campaign.cost,
+                "slots": campaign.slots, "participants": campaign.participants,
+                "raised": campaign.raised, "start_utc": campaign.start_utc,
                 "end_utc": campaign.end_utc, "url": campaign.url,
                 "source_url": response_url,
             }
@@ -202,7 +232,6 @@ class BinanceWalletCampaignParser:
                 and self.tge_lifecycle is not None
                 and self.market_service is not None
             ):
-                tge_mode = str(values["tge_mode"] or "").upper().replace("_", " ")
                 if tge_mode not in {"FSFC", "OVERSUBSCRIBED"}:
                     continue
                 import asyncio
