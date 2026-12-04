@@ -41,6 +41,15 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS announcement_subscribers (
+    chat_id INTEGER PRIMARY KEY,
+    chat_type TEXT NOT NULL,
+    title TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
@@ -52,12 +61,37 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         async with aiosqlite.connect(self.path) as db:
             await db.executescript(SCHEMA)
-            await db.execute(
-                "INSERT OR IGNORE INTO schema_version(version) VALUES (1)"
-            )
+            await db.execute("INSERT OR IGNORE INTO schema_version(version) VALUES (1)")
             await db.commit()
 
     async def connect(self) -> aiosqlite.Connection:
         db = await aiosqlite.connect(self.path)
         db.row_factory = aiosqlite.Row
         return db
+
+    async def register_subscriber(self, chat_id: int, chat_type: str,
+                                  title: str | None) -> None:
+        async with await self.connect() as db:
+            await db.execute(
+                """INSERT INTO announcement_subscribers(chat_id,chat_type,title,is_active)
+                   VALUES(?,?,?,1)
+                   ON CONFLICT(chat_id) DO UPDATE SET chat_type=excluded.chat_type,
+                   title=excluded.title,is_active=1,updated_at=CURRENT_TIMESTAMP""",
+                (chat_id, chat_type, title),
+            )
+            await db.commit()
+
+    async def deactivate_subscriber(self, chat_id: int) -> None:
+        async with await self.connect() as db:
+            await db.execute(
+                """UPDATE announcement_subscribers SET is_active=0,
+                   updated_at=CURRENT_TIMESTAMP WHERE chat_id=?""", (chat_id,)
+            )
+            await db.commit()
+
+    async def get_subscribers(self) -> list[int]:
+        async with await self.connect() as db:
+            cursor = await db.execute(
+                "SELECT chat_id FROM announcement_subscribers WHERE is_active=1"
+            )
+            return [int(row["chat_id"]) for row in await cursor.fetchall()]
