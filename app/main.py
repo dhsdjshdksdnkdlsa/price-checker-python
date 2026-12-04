@@ -6,12 +6,45 @@ from app.logging_config import configure_logging
 from app.storage.database import Database
 from app.bot.commands import register_handlers
 from app.trackers.manager import TrackerManager
+from app.markets.service import MarketService
+from app.alerts.monitor import watch_price_alerts
 
 logger = logging.getLogger(__name__)
 
 
+async def post_init(application: Application) -> None:
+    database = application.bot_data["database"]
+    await database.initialize()
+    market_service = MarketService()
+    application.bot_data["market_service"] = market_service
+    manager: TrackerManager = application.bot_data["tracker_manager"]
+    manager.register(
+        "price-alerts",
+        lambda: watch_price_alerts(
+            application.bot, database, market_service, interval_seconds=15
+        ),
+    )
+    await manager.start()
+    logger.info("Application startup completed")
+
+
+async def post_shutdown(application: Application) -> None:
+    manager: TrackerManager = application.bot_data["tracker_manager"]
+    await manager.stop()
+    market_service = application.bot_data.get("market_service")
+    if market_service is not None:
+        await market_service.close()
+    logger.info("Application shutdown completed")
+
+
 def build_application(token: str) -> Application:
-    application = Application.builder().token(token).build()
+    application = (
+        Application.builder()
+        .token(token)
+        .post_init(post_init)
+        .post_shutdown(post_shutdown)
+        .build()
+    )
     register_handlers(application)
     return application
 
@@ -19,19 +52,14 @@ def build_application(token: str) -> Application:
 def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
-
     if not settings.telegram_bot_token:
         raise SystemExit(
             "TELEGRAM_BOT_TOKEN is missing. Copy .env.example to .env and add your BotFather token."
         )
 
-    database = Database(settings.database_path)
-    import asyncio
-    asyncio.run(database.initialize())
-
     application = build_application(settings.telegram_bot_token)
     application.bot_data["settings"] = settings
-    application.bot_data["database"] = database
+    application.bot_data["database"] = Database(settings.database_path)
     application.bot_data["tracker_manager"] = TrackerManager()
 
     logger.info("Starting Price Checker Python bot")
