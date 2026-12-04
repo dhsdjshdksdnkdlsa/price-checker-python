@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -11,6 +12,7 @@ from app.trackers.alpha_airdrop import (
 
 logger = logging.getLogger(__name__)
 TRACKER = "alpha_airdrop"
+ALPHA_AIRDROP_ADDRESS = "0x73D8bD54F7Cf5FAb43fE4Ef40A62D390644946Db".lower()
 
 
 def _parse_utc(value: str | None) -> datetime | None:
@@ -140,6 +142,13 @@ class AlphaAirdropLifecycle:
         if record is None or not record.get("verified"):
             return
         payload = record["payload"]
+        previous_percent = payload.get("claimed_percent")
+        if previous_percent is not None:
+            try:
+                if percent <= float(previous_percent):
+                    return
+            except (TypeError, ValueError):
+                pass
         item = AlphaAirdrop(**{
             key: payload.get(key) for key in (
                 "token", "network", "required_points", "cost", "campaign_type",
@@ -169,6 +178,59 @@ class AlphaAirdropLifecycle:
                 )
             except Exception:
                 logger.exception("Alpha claim progress edit failed for %s", campaign_id)
+
+    async def refresh_claim_progress(self) -> None:
+        records = await self.campaigns.list_verified(TRACKER, ("active",))
+        async with await self.database.connect() as db:
+            cursor = await db.execute(
+                """SELECT payload FROM chain_events
+                   WHERE watched_address=? AND event_type LIKE 'token_transfer%'""",
+                (ALPHA_AIRDROP_ADDRESS,),
+            )
+            event_rows = await cursor.fetchall()
+        transfers = []
+        for event in event_rows:
+            try:
+                transfers.append(json.loads(event["payload"]))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+
+        for record in records:
+            payload = record["payload"]
+            contract = str(payload.get("contract") or "").lower()
+            start = _parse_utc(payload.get("start_utc"))
+            try:
+                slots = int(str(payload.get("total_slots")).replace(",", ""))
+            except (TypeError, ValueError):
+                continue
+            if not contract or start is None or slots <= 0:
+                continue
+            start_timestamp = int(start.timestamp())
+            recipients: set[str] = set()
+            for transfer in transfers:
+                if str(transfer.get("contractAddress", "")).lower() != contract:
+                    continue
+                if str(transfer.get("from", "")).lower() != ALPHA_AIRDROP_ADDRESS:
+                    continue
+                recipient = str(transfer.get("to", "")).lower()
+                try:
+                    timestamp = int(transfer.get("timeStamp", "0"))
+                except (TypeError, ValueError):
+                    continue
+                if recipient and timestamp >= start_timestamp:
+                    recipients.add(recipient)
+            percent = min(100.0, len(recipients) / slots * 100)
+            await self.update_claimed_percent(record["campaign_id"], percent)
+
+    async def run_claim_progress_loop(self, interval_seconds: int = 15) -> None:
+        while True:
+            try:
+                await self.refresh_claim_progress()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Alpha aggregate claim progress scan failed")
+            await asyncio.sleep(max(5, interval_seconds))
 
     async def run_reminder_loop(self, interval_seconds: int = 15) -> None:
         while True:
