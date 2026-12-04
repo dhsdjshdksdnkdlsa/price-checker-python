@@ -74,7 +74,6 @@ def _verified(tge: TGE) -> bool:
         tge.target_bnb,
         tge.user_cap_bnb,
         tge.token_price_bnb,
-        tge.bnb_usd,
         tge.participants,
         tge.start_utc,
         tge.end_utc,
@@ -94,7 +93,6 @@ def _verified(tge: TGE) -> bool:
             tge.target_bnb,
             tge.user_cap_bnb,
             tge.token_price_bnb,
-            tge.bnb_usd,
         )
     ):
         return False
@@ -136,16 +134,16 @@ class AlphaTgeLifecycle:
         if status not in {"upcoming", "active", "ended"}:
             raise ValueError("TGE status must be upcoming, active or ended")
         previous = await self.campaigns.get(TRACKER, campaign_id)
-        payload = _to_payload(tge)
-        verified = _verified(tge)
-        if status == "ended" and notify and self.market_service is not None:
+        if status in {"active", "ended"} and notify and self.market_service is not None:
             try:
                 bnb_snapshot = await self.market_service.spot("BNB")
                 if bnb_snapshot is not None and bnb_snapshot.price is not None:
                     tge.bnb_usd = Decimal(str(bnb_snapshot.price))
                     payload = _to_payload(tge)
             except Exception:
-                logger.exception("Could not refresh BNB/USD price for TGE end notification")
+                logger.exception("Could not refresh BNB/USD price for TGE lifecycle notification")
+        payload = _to_payload(tge)
+        verified = _verified(tge)
         await self.database.save_campaign(
             TRACKER, campaign_id, status if verified else "pending", verified, payload
         )
