@@ -85,3 +85,20 @@ def test_random_winner_reward_is_not_guessed_without_winner_count() -> None:
         reward_pool=Decimal("500"), slots=100, random_winners=True
     )
     assert group.reward_per_slot is None
+
+
+def test_tge_started_render_uses_formatted_utc_and_token_offering() -> None:
+    from app.trackers.rendering import render_tge_started
+    tge = TGE(
+        token="EXM", contract="0xabc", offering=Decimal("20000000"),
+        target_bnb=Decimal("100"), raised_bnb=Decimal("0"),
+        user_cap_bnb=Decimal("5"), token_price_bnb=Decimal("0.01"),
+        bnb_usd=Decimal("600"), participants=10, slots=1000,
+        start_utc="2026-12-04T05:00:00+00:00",
+        end_utc="2026-12-04T09:00:00+00:00",
+        campaign_type="FSFC", required_points=200, cost=Decimal("1"),
+    )
+    rendered = render_tge_started(tge)
+    assert "Offering: 20,000,000 EXM" in rendered
+    assert "Start: 04 Dec 2026 · 05:00 UTC" in rendered
+    assert "End: 04 Dec 2026 · 09:00 UTC" in rendered
