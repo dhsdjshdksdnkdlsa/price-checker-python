@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class KuCoinSpotProvider:
@@ -9,7 +10,8 @@ class KuCoinSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}-USDT"
+        symbol, quote = split_pair(symbol)
+        pair = f"{symbol}-{quote}"
         try:
             ticker = await self.http.get_json(
                 f"{self.BASE}/api/v1/market/stats", params={"symbol": pair}
@@ -25,6 +27,7 @@ class KuCoinSpotProvider:
                 change_24h=float(item["changeRate"]) * 100,
                 change_1h=None,
                 source="KuCoin",
+                quote_asset=quote,
             )
         except (KeyError, TypeError, ValueError):
             return None
