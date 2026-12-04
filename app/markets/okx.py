@@ -1,0 +1,34 @@
+from app.services.http import HttpClient
+from app.markets.models import MarketSnapshot
+
+
+class OKXSpotProvider:
+    BASE = "https://www.okx.com"
+
+    def __init__(self, http: HttpClient) -> None:
+        self.http = http
+
+    async def lookup(self, symbol: str) -> MarketSnapshot | None:
+        inst = f"{symbol.upper()}-USDT"
+        try:
+            rows = await self.http.get_json(
+                f"{self.BASE}/api/v5/market/ticker", params={"instId": inst}
+            )
+            item = rows.get("data", [])[0]
+            candles = await self.http.get_json(
+                f"{self.BASE}/api/v5/market/candles",
+                params={"instId": inst, "bar": "1H", "limit": "2"},
+            )
+            candle = candles.get("data", [])[0]
+            price, open_1h = float(item["last"]), float(candle[1])
+            return MarketSnapshot(
+                symbol=symbol.upper(), price=price, volume_24h=float(item["volCcy24h"]),
+                volume_1h=float(candle[6]), high_24h=float(item["high24h"]),
+                low_24h=float(item["low24h"]),
+                change_1h=((price-open_1h)/open_1h*100) if open_1h else None,
+                source="OKX",
+            )
+        except (KeyError, IndexError, TypeError, ValueError):
+            return None
+        except Exception:
+            return None
