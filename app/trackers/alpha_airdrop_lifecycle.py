@@ -3,6 +3,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from app.storage.deliveries import DeliveryStore
+from app.storage.campaigns import CampaignStore
 from app.trackers.alpha_airdrop import (
     AlphaAirdrop, render_completion, render_detection,
     render_points_reduced, render_reminder,
@@ -27,6 +28,7 @@ class AlphaAirdropLifecycle:
         self.database = database
         self.bot = bot
         self.deliveries = DeliveryStore(database)
+        self.campaigns = CampaignStore(database)
 
     async def initialize(self) -> None:
         await self.deliveries.initialize()
@@ -34,8 +36,11 @@ class AlphaAirdropLifecycle:
     async def ingest(self, campaign_id: str, item: AlphaAirdrop,
                      status: str = "active", notify: bool = True) -> bool:
         ready = item.ready_for_announcement()
-        old_rows = await self.database.get_active_campaigns(TRACKER)
-        previous = next((row for row in old_rows if row.get("campaign_id") == campaign_id), None)
+        previous_record = await self.campaigns.get(TRACKER, campaign_id)
+        previous = (
+            previous_record.get("payload")
+            if previous_record and previous_record.get("verified") else None
+        )
         payload = {
             "campaign_id": campaign_id,
             "token": item.token, "network": item.network,
