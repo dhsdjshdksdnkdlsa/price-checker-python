@@ -1,0 +1,143 @@
+from decimal import Decimal
+from app.trackers.alpha_tge import TGE
+from app.trackers.booster import BoosterCampaign
+from app.trackers.calculations import countdown, remaining_quota
+
+
+def _fmt(value: Decimal | int | float | None, places: int = 8) -> str:
+    if value is None:
+        return "N/A"
+    text = f"{value:,.{places}f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _usd(bnb_amount: Decimal | None, bnb_usd: Decimal | None) -> str:
+    if bnb_amount is None or bnb_usd is None:
+        return "N/A"
+    return f"${_fmt(bnb_amount * bnb_usd, 2)}"
+
+
+def render_tge_started(tge: TGE) -> str:
+    oversubscribed = bool(
+        tge.oversub_multiple is not None and tge.oversub_multiple > 1
+    )
+    kind = "Oversubscribed" if oversubscribed else (tge.campaign_type or "N/A")
+    lines = [
+        "🚀 TGE STARTED", "",
+        "━━━━━━━━━━━━━━━━━━━━", "",
+        "📋 TGE DETAILS", "",
+        f"🪙 Token: {tge.token}",
+        f"📄 Contract: {tge.contract}",
+        f"⚡️ Type: {kind}",
+        f"🎯 Required Alpha Points: {tge.required_points if tge.required_points is not None else 'N/A'}",
+        f"💰 Cost: {_fmt(tge.cost)}",
+        "",
+        "━━━━━━━━━━━━━━━━━━━━", "",
+        "💰 ALLOCATION DETAILS", "",
+        f"🎁 Offering: {_fmt(tge.offering)} {tge.token.split()[-1] if ' ' in tge.token else ''}".rstrip(),
+        f"🎯 Target Raised: {_fmt(tge.target_bnb, 4)} BNB",
+        f"👤 Per User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
+        f"💹 BNB Price: {_usd(Decimal('1'), tge.bnb_usd)}",
+        "",
+        f"🟢 Start: {tge.start_utc or 'N/A'}",
+        f"🔴 End: {tge.end_utc or 'N/A'}",
+    ]
+    if oversubscribed and tge.oversub_multiple is not None:
+        lines.insert(9, f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
+    return "\n".join(lines)
+
+
+def render_tge_live(tge: TGE) -> str:
+    oversub = tge.oversub_multiple
+    is_over = oversub is not None and oversub > 1
+    lines = ["🚀 Binance TGE Live Details", ""]
+    if not is_over and tge.target_bnb and tge.raised_bnb is not None:
+        progress = max(0, min(100, float(tge.raised_bnb / tge.target_bnb * 100)))
+        filled = round(progress / 10)
+        lines += [f"⏳ Status: [{'▰' * filled}{'▱' * (10-filled)}] {progress:.1f}%", ""]
+    lines += [
+        "📈 Live Status:", "",
+        f"🎯 Target: {_fmt(tge.target_bnb, 4)} BNB",
+        f"💰 Raised: {_fmt(tge.raised_bnb, 4)} BNB",
+        f"👥 Joined: {tge.participants if tge.participants is not None else 'N/A'} Users",
+    ]
+    if is_over:
+        lines.append(f"⚡️ Oversubscribed: {_fmt(oversub, 2)}x")
+    lines += ["", "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬", ""]
+    if tge.user_cap_bnb is not None:
+        for label, amount in (("At Maximum Cap", tge.user_cap_bnb), ("At 1 BNB", Decimal("1"))):
+            allocation, cost, returned = tge.financials(amount)
+            lines += [
+                f"🔹 {label} ({_fmt(amount, 4)} BNB)", "",
+                f"🎁 Allocation: {_fmt(allocation, 4)} {tge.token}",
+                f"💸 Cost: {_fmt(cost, 6)} BNB",
+                f"🔄 Refund: {_fmt(returned, 6)} BNB", "",
+            ]
+    lines.append(f"⏳ Time Left: {countdown(tge.end_utc)}")
+    return "\n".join(lines)
+
+
+def render_tge_ended(tge: TGE) -> str:
+    oversub = tge.oversub_multiple
+    lines = [
+        "🏁 BINANCE ALPHA TGE ENDED", "",
+        f"🪙 Token: {tge.token}", "",
+        f"🎯 Target: {_fmt(tge.target_bnb, 4)} BNB",
+        f"💰 Raised: {_fmt(tge.raised_bnb, 4)} BNB",
+        f"⚡️ Oversub: {_fmt(oversub, 2) if oversub is not None and oversub > 1 else '0'}x",
+        f"👥 Final Participants: {tge.participants if tge.participants is not None else 'N/A'}",
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "💎 ALLOCATION CALCULATIONS", "",
+    ]
+    if tge.user_cap_bnb is not None:
+        for label, amount in (("At Maximum Cap", tge.user_cap_bnb), ("At 1 BNB", Decimal("1"))):
+            allocation, cost, returned = tge.financials(amount)
+            lines += [
+                f"🔹 {label} ({_fmt(amount, 4)} BNB)", "",
+                f"🎁 Allocation: {_fmt(allocation, 4)} {tge.token}",
+                f"💸 Cost: {_fmt(cost, 6)} BNB",
+                f"🔄 Refund: {_fmt(returned, 6)} BNB", "",
+            ]
+    lines += ["━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {tge.end_utc or 'N/A'}"]
+    return "\n".join(lines)
+
+
+def render_booster_campaign(campaign: BoosterCampaign) -> str:
+    if not campaign.live_verified:
+        raise ValueError("Only verified live Booster campaigns may be rendered")
+    lines = [
+        "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "",
+        "━━━━━━━━━━━━━━━━━━━", "",
+        f"📛 Name: {campaign.name}",
+        f"💰 𝗥𝗲𝘄𝗮𝗿𝗱 𝗣𝗼𝗼𝗹: {campaign.reward_pool or 'N/A'}",
+        f"🎯 𝗔𝗹𝗽𝗵𝗮 𝗣𝗼𝗶𝗻𝘁𝘀: {campaign.alpha_points or 'N/A'}",
+        f"💵 Cost: {campaign.cost or 'N/A'}", "",
+        "📋 𝗧𝗔𝗦𝗞𝗦:", "",
+    ]
+    lines.extend(campaign.tasks)
+    for group in campaign.reward_groups:
+        winner_count = group.winner_count if group.winner_count is not None else group.slots
+        per_winner = group.reward_per_slot
+        total_allocated = (
+            per_winner * winner_count
+            if per_winner is not None and winner_count is not None else None
+        )
+        lines += [
+            "", f"💎 𝗥𝗲𝘄𝗮𝗿𝗱 𝗱𝗲𝘁𝗮𝗶𝗹𝘀 ({', '.join(group.task_names)})", "",
+            f"🎟 Slots: {group.slots if group.slots is not None else 'N/A'}",
+            (f"🎁 Reward: {_fmt(per_winner, 6)} {group.reward_currency}"
+             if per_winner is not None else f"🎁 Reward: N/A {group.reward_currency}"),
+            (f"🧮 Total allocated: {_fmt(total_allocated, 6)} {group.reward_currency}"
+             if total_allocated is not None else "🧮 Total allocated: N/A"),
+            (f"🎲 Random-winner estimate: {'Yes' if group.random_winners else 'No'}"),
+        ]
+        if group.slots is not None and group.winner_count is not None:
+            remaining = remaining_quota(group.slots, group.winner_count)
+            lines.append(f"📦 Remaining quota: {remaining}")
+        lines += ["", "🧮 Calculation:", "Reward pool for this task ÷ winners = reward per winner"]
+    lines += [
+        "", f"⏳ End Time: {campaign.ends_utc or 'N/A'}", "",
+        f"🚀 Open Booster: {campaign.url or 'N/A'}",
+    ]
+    return "\n".join(lines)
