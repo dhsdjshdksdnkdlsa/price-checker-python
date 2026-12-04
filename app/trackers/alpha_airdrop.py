@@ -107,7 +107,7 @@ def render_token_detected(item: AlphaAirdrop) -> str | None:
     if not item.contract or not re.fullmatch(r"0x[a-fA-F0-9]{40}", item.contract):
         return None
     return (
-        "🔍 ALPHA TOKEN DETECTED\\n\\n━━━━━━━━━━━━━━━━━━━━\\n\\n"
-        f"🪙 Token: {html.escape(item.token or 'N/A')}\\n"
+        "🔍 ALPHA TOKEN DETECTED\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"🪙 Token: {html.escape(item.token or 'N/A')}\n"
         f"📄 Contract: <code>{html.escape(item.contract)}</code>"
     )
