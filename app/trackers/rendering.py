@@ -221,9 +221,14 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
                 else "N/A"
             )
             reward_line += f" (~{usd_value})"
+        group_title = (
+            f"💎 𝗥𝗲𝘄𝗮𝗿𝗱 𝗱𝗲𝘁𝗮𝗶𝗹𝘀 ({', '.join(html.escape(name) for name in group.task_names)})"
+        )
+        if group.tier_label:
+            group_title += f" — {html.escape(group.tier_label)}"
         lines += [
             "",
-            f"💎 𝗥𝗲𝘄𝗮𝗿𝗱 𝗱𝗲𝘁𝗮𝗶𝗹𝘀 ({', '.join(html.escape(name) for name in group.task_names)})",
+            group_title,
             "",
             f"🎟 Slots: {group.slots if group.slots is not None else 'N/A'}",
             reward_line
@@ -240,6 +245,8 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
         if group.slots is not None and group.winner_count is not None:
             remaining = remaining_quota(group.slots, group.winner_count)
             lines.append(f"📦 Remaining quota: {remaining}")
+        if group.eligibility:
+            lines.append(f"📌 Eligibility: {html.escape(group.eligibility)}")
         formula = (
             "Reward pool for this task ÷ random winners = estimated reward per winner"
             if group.random_winners
