@@ -132,6 +132,7 @@ def test_tge_started_render_uses_formatted_utc_and_token_offering() -> None:
 
 def test_lucky_draw_notification_uses_random_winner_calculation() -> None:
     from decimal import Decimal
+
     from app.trackers.booster import BoosterCampaign, RewardGroup
     from app.trackers.rendering import render_booster_campaign_notification
 
