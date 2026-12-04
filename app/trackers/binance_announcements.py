@@ -22,6 +22,7 @@ class BinanceAnnouncementScanner:
         self.interval_seconds = max(5, interval_seconds)
         self._owns_http = http is None
         self._baseline_done = False
+        self._known_subscribers: set[int] = set()
 
     async def _fetch_catalog(self, catalog_id: int) -> list[dict]:
         payload = await self.http.get_json(
@@ -29,8 +30,7 @@ class BinanceAnnouncementScanner:
             params={"type": "1", "catalogId": str(catalog_id), "pageNo": "1", "pageSize": "20"},
             headers={
                 "Referer": "https://www.binance.com/en/support/announcement",
-                "Accept-Language": "en",
-                "lang": "en",
+                "Accept-Language": "en", "lang": "en",
             },
         )
         data = payload.get("data", {}) if isinstance(payload, dict) else {}
@@ -90,18 +90,20 @@ class BinanceAnnouncementScanner:
                 continue
             rows_with_catalog.extend((row, catalog_id) for row in batch)
 
-        subscribers = await self.database.get_subscribers()
-        if not self._baseline_done:
+        subscribers = set(await self.database.get_subscribers())
+        new_subscribers = subscribers - self._known_subscribers
+        if not self._baseline_done or new_subscribers:
+            target_chats = subscribers if not self._baseline_done else new_subscribers
             for row, catalog_id in rows_with_catalog:
                 item = self._article(row, catalog_id)
                 if item:
                     code = str(row.get("code") or row.get("id"))
-                    for chat_id in subscribers:
+                    for chat_id in target_chats:
                         await self._mark_seen(f"binance:{chat_id}:{code}", False)
             self._baseline_done = True
-            logger.info("Binance announcement baseline established for %d chats", len(subscribers))
-            return
+            logger.info("Binance announcement baseline updated for %d new chats", len(target_chats))
 
+        self._known_subscribers = subscribers
         for row, catalog_id in rows_with_catalog:
             item = self._article(row, catalog_id)
             if item is None:
@@ -109,8 +111,7 @@ class BinanceAnnouncementScanner:
             code = str(row.get("code") or row.get("id"))
             message = (
                 f"{announcement_heading(item)}\n\n"
-                f"📌 {item.title}\n"
-                f"🕒 {item.published_at}\n\n"
+                f"📌 {item.title}\n🕒 {item.published_at}\n\n"
                 f"🔗 Event: <a href=\"{item.url}\">Open Event</a>"
             )
             for chat_id in subscribers:
