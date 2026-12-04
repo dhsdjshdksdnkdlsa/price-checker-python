@@ -80,3 +80,25 @@ async def test_prep_uses_the_requested_futures_pair(monkeypatch) -> None:
 
     assert service.futures_calls == ["BTC/USDC"]
     assert "BTC / USDC" in message.reply_text.await_args.args[0]
+
+@pytest.mark.asyncio
+async def test_coin_resolves_concatenated_pair_from_exchange_catalogue(monkeypatch) -> None:
+    service = FakeMarketService()
+    monkeypatch.setattr(commands, "_market_service", lambda _context: service)
+
+    class FakeDatabase:
+        async def resolve_market_pair(self, raw_pair: str):
+            assert raw_pair == "BTCUSDC"
+            return ("BTC", "USDC")
+
+    message = FakeMessage()
+    update = SimpleNamespace(effective_message=message)
+    context = SimpleNamespace(
+        args=["BTCUSDC"],
+        application=SimpleNamespace(bot_data={"database": FakeDatabase()}),
+    )
+
+    await commands.coin_command(update, context)
+
+    assert service.spot_calls == ["BTC/USDC"]
+    assert "BTC / USDC" in message.reply_text.await_args.args[0]
