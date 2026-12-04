@@ -1,0 +1,72 @@
+from app.services.http import HttpClient
+from app.markets.models import MarketSnapshot
+
+
+class BinanceAlphaProvider:
+    BASE = "https://www.binance.com"
+    TOKEN_LIST = "/bapi/defi/v1/public/wallet-direct/buw/wallet/cex/alpha/all/token/list"
+    TICKER = "/bapi/defi/v1/public/alpha-trade/ticker"
+    KLINES = "/bapi/defi/v1/public/alpha-trade/klines"
+
+    def __init__(self, http: HttpClient) -> None:
+        self.http = http
+        self._tokens: dict[str, str] | None = None
+
+    @staticmethod
+    def _find_token_rows(payload: object) -> list[dict]:
+        if isinstance(payload, list):
+            return [x for x in payload if isinstance(x, dict)]
+        if isinstance(payload, dict):
+            data = payload.get("data")
+            if isinstance(data, list):
+                return [x for x in data if isinstance(x, dict)]
+            if isinstance(data, dict):
+                for key in ("tokens", "list", "rows"):
+                    rows = data.get(key)
+                    if isinstance(rows, list):
+                        return [x for x in rows if isinstance(x, dict)]
+        return []
+
+    async def _load_tokens(self) -> dict[str, str]:
+        if self._tokens is None:
+            payload = await self.http.get_json(f"{self.BASE}{self.TOKEN_LIST}")
+            tokens: dict[str, str] = {}
+            for row in self._find_token_rows(payload):
+                symbol = str(row.get("symbol") or row.get("tokenSymbol") or "").upper()
+                token_id = row.get("alphaId", row.get("tokenId", row.get("id")))
+                if symbol and token_id is not None:
+                    tokens[symbol] = str(token_id)
+            self._tokens = tokens
+        return self._tokens
+
+    async def lookup(self, symbol: str) -> MarketSnapshot | None:
+        token_id = (await self._load_tokens()).get(symbol.upper())
+        if token_id is None:
+            return None
+        pair = f"ALPHA_{token_id}USDT"
+        ticker_payload = await self.http.get_json(
+            f"{self.BASE}{self.TICKER}", params={"symbol": pair}
+        )
+        ticker = ticker_payload.get("data", ticker_payload)
+        if not isinstance(ticker, dict) or not ticker.get("lastPrice"):
+            return None
+        candles_payload = await self.http.get_json(
+            f"{self.BASE}{self.KLINES}",
+            params={"symbol": pair, "interval": "1h", "limit": 2},
+        )
+        candles = candles_payload.get("data", candles_payload)
+        if not isinstance(candles, list) or not candles:
+            return None
+        latest = candles[0]
+        open_price = float(latest[1])
+        price = float(ticker["lastPrice"])
+        quote_volume = float(ticker.get("quoteVolume", 0) or 0)
+        volume_1h = float(latest[7]) if len(latest) > 7 else None
+        return MarketSnapshot(
+            symbol=symbol.upper(), price=price, volume_24h=quote_volume,
+            volume_1h=volume_1h, high_24h=float(ticker["highPrice"]),
+            low_24h=float(ticker["lowPrice"]),
+            change_24h=float(ticker["priceChangePercent"]),
+            change_1h=((price-open_price)/open_price*100) if open_price else None,
+            source="Binance Alpha",
+        )
