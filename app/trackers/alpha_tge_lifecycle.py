@@ -75,6 +75,7 @@ def _verified(tge: TGE) -> bool:
         tge.user_cap_bnb,
         tge.token_price_bnb,
         tge.bnb_usd,
+        tge.participants,
         tge.start_utc,
         tge.end_utc,
         tge.campaign_type,
@@ -98,7 +99,7 @@ def _verified(tge: TGE) -> bool:
         )
     ):
         return False
-    if tge.required_points < 0 or tge.cost < 0:
+    if tge.required_points < 0 or tge.cost < 0 or tge.participants < 0:
         return False
     try:
         start = datetime.fromisoformat(tge.start_utc.replace("Z", "+00:00"))
