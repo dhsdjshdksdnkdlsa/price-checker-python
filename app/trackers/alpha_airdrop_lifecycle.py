@@ -67,7 +67,10 @@ class AlphaAirdropLifecycle:
         }
         if item.postponed:
             await self.database.save_campaign(TRACKER, campaign_id, "postponed", False, payload)
-            if not all((item.token, item.network)) or not item.contract or not re.fullmatch(r"0x[a-fA-F0-9]{40}", item.contract):
+            valid_contract = bool(
+                item.contract and re.fullmatch(r"0x[a-fA-F0-9]{40}", item.contract)
+            )
+            if not all((item.token, item.network)) or not valid_contract:
                 return True
             if notify:
                 message = render_postponed(item)
@@ -81,10 +84,6 @@ class AlphaAirdropLifecycle:
                         )
                     except Exception:
                         logger.exception("Alpha airdrop postponed notice failed")
-            return True
-
-        if previous_status == "postponed" and ready and not item.contract:
-            await self.database.save_campaign(TRACKER, campaign_id, "postponed", False, payload)
             return True
 
         await self.database.save_campaign(
