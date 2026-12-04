@@ -192,7 +192,7 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
             "", f"💎 𝗥𝗲𝘄𝗮𝗿𝗱 𝗱𝗲𝘁𝗮𝗶𝗹𝘀 ({', '.join(html.escape(name) for name in group.task_names)})", "",
             f"🎟 Slots: {group.slots if group.slots is not None else 'N/A'}",
             reward_line if per_winner is not None else f"🎁 Reward: N/A {html.escape(group.reward_currency)}",
-            (f"🧮 Total allocated: {_fmt(total_allocated, 6)} {group.reward_currency}"
+            (f"🧮 Total allocated: {_fmt(total_allocated, 6)} {html.escape(group.reward_currency)}"
              if total_allocated is not None else "🧮 Total allocated: N/A"),
             f"🎲 Random-winner estimate: {'Yes' if group.random_winners else 'No'}",
         ]
@@ -206,7 +206,7 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
         )
         lines += ["", "🧮 Calculation:", formula]
     lines += [
-        "", f"⏳ End Time: {campaign.ends_utc or 'N/A'}",
+        "", f"⏳ End Time: {html.escape(campaign.ends_utc or 'N/A')}",
         f"⌛️ Time Left: {countdown(campaign.ends_utc)}", "",
         f"🚀 Open Booster: {campaign.url or 'N/A'}",
     ]
@@ -221,6 +221,6 @@ def render_booster_live_notification(campaign: BoosterCampaign) -> str:
     end_line = f"⏳ End Time: {campaign.ends_utc or 'N/A'}"
     replacement = (
         f"⏰ Starts: {campaign.starts_utc or 'N/A'}\n"
-        f"⏳ Ends: {campaign.ends_utc or 'N/A'}"
+        f"⏳ Ends: {html.escape(campaign.ends_utc or 'N/A')}"
     )
     return rendered.replace(end_line, replacement, 1)
