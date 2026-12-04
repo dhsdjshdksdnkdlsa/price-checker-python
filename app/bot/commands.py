@@ -242,7 +242,7 @@ async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYP
 
     database = context.application.bot_data["database"]
     rows = await database.search_announcements(
-        exchange, published_date=published_date, topic=topic, limit=20
+        exchange, published_date=published_date, topic=topic, limit=20 if published_date else 10
     )
     if not rows:
         await update.effective_message.reply_text(
