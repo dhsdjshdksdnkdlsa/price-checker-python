@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class OKXSpotProvider:
@@ -9,7 +10,8 @@ class OKXSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        inst = f"{symbol.upper()}-USDT"
+        symbol, quote = split_pair(symbol)
+        inst = f"{symbol}-{quote}"
         try:
             rows = await self.http.get_json(
                 f"{self.BASE}/api/v5/market/ticker", params={"instId": inst}
@@ -35,6 +37,7 @@ class OKXSpotProvider:
                 else None,
                 change_1h=((price - open_1h) / open_1h * 100) if open_1h else None,
                 source="OKX",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
