@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import aiosqlite
 
 
@@ -7,7 +8,6 @@ CREATE TABLE IF NOT EXISTS schema_version (
     version INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
 CREATE TABLE IF NOT EXISTS price_alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     chat_id INTEGER NOT NULL,
@@ -20,26 +20,22 @@ CREATE TABLE IF NOT EXISTS price_alerts (
     triggered_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_price_alerts_active ON price_alerts(is_active, symbol);
-
 CREATE TABLE IF NOT EXISTS notification_dedup (
     dedup_key TEXT PRIMARY KEY,
     first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_sent_at TEXT
 );
-
 CREATE TABLE IF NOT EXISTS scanner_state (
     scanner_name TEXT PRIMARY KEY,
     cursor TEXT,
     baseline_complete INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
 CREATE TABLE IF NOT EXISTS announcement_subscribers (
     chat_id INTEGER PRIMARY KEY,
     chat_type TEXT NOT NULL,
@@ -48,7 +44,6 @@ CREATE TABLE IF NOT EXISTS announcement_subscribers (
     added_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
 CREATE TABLE IF NOT EXISTS chain_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     watched_address TEXT NOT NULL,
@@ -61,6 +56,19 @@ CREATE TABLE IF NOT EXISTS chain_events (
 );
 CREATE INDEX IF NOT EXISTS idx_chain_events_address_block
 ON chain_events(watched_address, block_number);
+CREATE TABLE IF NOT EXISTS campaigns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tracker TEXT NOT NULL,
+    campaign_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    verified INTEGER NOT NULL DEFAULT 0,
+    payload TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(tracker, campaign_id)
+);
+CREATE INDEX IF NOT EXISTS idx_campaigns_active
+ON campaigns(tracker, status, verified);
 """
 
 
@@ -130,3 +138,28 @@ class Database:
                 (name, str(cursor_value), int(baseline_complete)),
             )
             await db.commit()
+
+    async def save_campaign(self, tracker: str, campaign_id: str, status: str,
+                            verified: bool, payload: dict) -> None:
+        async with await self.connect() as db:
+            await db.execute(
+                """INSERT INTO campaigns(tracker,campaign_id,status,verified,payload)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(tracker,campaign_id) DO UPDATE SET
+                   status=excluded.status,verified=excluded.verified,
+                   payload=excluded.payload,updated_at=CURRENT_TIMESTAMP""",
+                (tracker, campaign_id, status, int(verified),
+                 json.dumps(payload, separators=(",", ":"), default=str)),
+            )
+            await db.commit()
+
+    async def get_active_campaigns(self, tracker: str) -> list[dict]:
+        async with await self.connect() as db:
+            cursor = await db.execute(
+                """SELECT payload FROM campaigns
+                   WHERE tracker=? AND status='active' AND verified=1
+                   ORDER BY first_seen_at""",
+                (tracker,),
+            )
+            rows = await cursor.fetchall()
+            return [json.loads(row["payload"]) for row in rows]
