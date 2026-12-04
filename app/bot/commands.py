@@ -1,10 +1,10 @@
 import ast
+import html
 import operator
 import re
 from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
-import html
 
 from telegram import Update
 from telegram.constants import ChatType
@@ -191,7 +191,7 @@ async def prep_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not context.args or context.args[0].lower() not in ("binance", "okx"):
         await update.effective_message.reply_text(
-            "Usage: /announcement binance [date or topic]\\n"
+            "Usage: /announcement binance [date or topic]\n"
             "       /announcement okx [date or topic]"
         )
         return
@@ -230,8 +230,8 @@ async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYP
         title = html.escape(row["title"])
         url = html.escape(row["url"], quote=True)
         message = (
-            f"{title}\\n\\n"
-            f"🕒 {html.escape(row['published_at'])}\\n"
+            f"{title}\n\n"
+            f"🕒 {html.escape(row['published_at'])}\n"
             f'<a href="{url}">🔗 Open link</a>'
         )
         await update.effective_message.reply_text(
