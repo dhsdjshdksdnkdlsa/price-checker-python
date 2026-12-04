@@ -32,6 +32,7 @@ def complete_item(start: datetime, points: int = 200) -> AlphaAirdrop:
         start_utc=start.isoformat(),
         contract="0xabc",
         claimed_percent=0,
+        end_utc=(start + timedelta(hours=1)).isoformat(),
     )
 
 
@@ -56,7 +57,7 @@ async def test_airdrop_lifecycle_requires_verified_fields_and_edits_reminder(tmp
 
     await lifecycle.check_reminders(now=start - timedelta(minutes=5))
     assert len(bot.sent) == 2
-    assert "AIRDROP REMINDER" in bot.sent[1]["text"]
+    assert "BINANCE ALPHA AIRDROP REMINDER" in bot.sent[1]["text"]
 
     await lifecycle.update_claimed_percent("campaign-1", 25)
     assert len(bot.edited) == 1
@@ -65,6 +66,9 @@ async def test_airdrop_lifecycle_requires_verified_fields_and_edits_reminder(tmp
     await lifecycle.update_claimed_percent("campaign-1", 100)
     assert len(bot.edited) == 2
     assert "ALPHA AIRDROP COMPLETED" in bot.edited[1]["text"]
+    assert "Network: BNB Chain" in bot.edited[1]["text"]
+    assert "Contract: 0xabc" in bot.edited[1]["text"]
+    assert "End Time:" in bot.edited[1]["text"]
 
 
 @pytest.mark.asyncio
@@ -80,3 +84,32 @@ async def test_points_reduction_sends_separate_notice(tmp_path) -> None:
     await lifecycle.ingest("campaign-2", complete_item(start, 200))
     await lifecycle.ingest("campaign-2", complete_item(start, 150))
     assert any("AIRDROP points decreased" in item["text"] for item in bot.sent)
+
+
+@pytest.mark.asyncio
+async def test_postponed_airdrop_sends_unknown_then_verified_start_update(tmp_path) -> None:
+    database = Database(str(tmp_path / "postponed.sqlite3"))
+    await database.initialize()
+    await database.register_subscriber(-1003, "supergroup", "Test group")
+    bot = FakeBot()
+    lifecycle = AlphaAirdropLifecycle(database, bot)
+    await lifecycle.initialize()
+
+    postponed = AlphaAirdrop(
+        token="SAMPLE",
+        network="BNB Chain",
+        contract="0xabc",
+        postponed=True,
+    )
+    assert await lifecycle.ingest("campaign-postponed", postponed, status="postponed")
+    assert len(bot.sent) == 1
+    assert bot.sent[0]["text"].startswith("⏸️ ALPHA AIRDROP POSTPONED")
+    assert "🆕 New Start: TBA" in bot.sent[0]["text"]
+    assert "📋 Status: Postponed" in bot.sent[0]["text"]
+
+    verified = complete_item(datetime.now(UTC) + timedelta(hours=2))
+    assert await lifecycle.ingest("campaign-postponed", verified, status="upcoming")
+    assert len(bot.sent) == 2
+    assert bot.sent[1]["text"].startswith("⏸️ ALPHA AIRDROP")
+    assert "🆕 New Start:" in bot.sent[1]["text"]
+    assert "📋 Status: Pending" in bot.sent[1]["text"]
