@@ -18,6 +18,7 @@ from app.markets.gateio import GateIOSpotProvider
 from app.markets.gateio_futures import GateIOFuturesProvider
 from app.markets.kucoin import KuCoinSpotProvider
 from app.markets.kucoin_futures import KuCoinFuturesProvider
+from app.markets.kraken_futures import KrakenFuturesProvider
 from app.markets.kraken import KrakenSpotProvider
 from app.markets.bingx import BingXSpotProvider
 from app.markets.bingx_futures import BingXFuturesProvider
@@ -61,6 +62,7 @@ class MarketService:
             MEXCFuturesProvider(self.http),
             GateIOFuturesProvider(self.http),
             KuCoinFuturesProvider(self.http),
+            KrakenFuturesProvider(self.http),
             BingXFuturesProvider(self.http),
         ]
 
