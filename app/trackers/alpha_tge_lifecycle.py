@@ -70,7 +70,8 @@ class AlphaTgeLifecycle:
     async def initialize(self) -> None:
         await self.deliveries.initialize()
 
-    async def ingest(self, campaign_id: str, tge: TGE, status: str) -> bool:
+    async def ingest(self, campaign_id: str, tge: TGE, status: str,
+                     notify: bool = True) -> bool:
         if status not in {"upcoming", "active", "ended"}:
             raise ValueError("TGE status must be upcoming, active or ended")
         previous = await self.campaigns.get(TRACKER, campaign_id)
@@ -81,6 +82,8 @@ class AlphaTgeLifecycle:
         )
         if not verified:
             return False
+        if not notify:
+            return True
 
         events: list[tuple[str, str]] = []
         previous_status = previous.get("status") if previous and previous.get("verified") else None
