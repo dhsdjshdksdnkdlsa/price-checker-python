@@ -15,6 +15,15 @@ def _fmt(value: Decimal | int | float | None, places: int = 8) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+
+def _token_total(value: Decimal | None) -> str:
+    if value is None:
+        return "N/A"
+    for threshold, suffix in ((Decimal("1000000000"), "B"), (Decimal("1000000"), "M"), (Decimal("1000"), "K")):
+        if abs(value) >= threshold:
+            return f"{_fmt(value / threshold, 2)}{suffix}"
+    return _fmt(value, 0)
+
 def _usd(bnb_amount: Decimal | None, bnb_usd: Decimal | None) -> str:
     if bnb_amount is None or bnb_usd is None:
         return "N/A"
@@ -67,7 +76,7 @@ def render_tge_detected(tge: TGE) -> str:
     if over:
         lines.append(f"⚡️ Oversub: {_fmt(tge.oversub_multiple, 2)}x")
     else:
-        lines.append(f"🎟 Available Slots: {tge.slots if tge.slots is not None else 'N/A'}")
+        lines.append(f"🎟 Available Slots: {_fmt(tge.slots, 0)}")
     lines += [
         "",
         "━━━━━━━━━━━━━━━━━━━━",
@@ -94,7 +103,7 @@ def render_tge_started(tge: TGE) -> str:
         "📋 TGE DETAILS",
         "",
         f"🪙 Token: {tge.token}",
-        f"💎 Total Tokens: {_fmt(tge.offering)}",
+        f"💎 Total Tokens: {_token_total(tge.offering)}",
         f"⚡️ Type: {kind}",
         f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
     ]
@@ -112,7 +121,7 @@ def render_tge_started(tge: TGE) -> str:
         f"👤 User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
         f"💰 Est. Price: {_fmt(tge.token_price_bnb)} BNB (~{_usd(tge.token_price_bnb, tge.bnb_usd)})",
         f"💹 BNB Price: {_usd(Decimal('1'), tge.bnb_usd)}",
-        f"👥 Total Participants: {tge.participants if tge.participants is not None else 'N/A'}",
+        f"👥 Total Participants: {_fmt(tge.participants, 0)}",
         "",
         f"🟢 Start: {utc_time(tge.start_utc)}",
         f"🔴 End: {utc_time(tge.end_utc)}",
