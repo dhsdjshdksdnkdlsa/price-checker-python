@@ -59,22 +59,22 @@ def render_tge_detected(tge: TGE) -> str:
         "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
-        "📋 TGE INFORMATION",
+        "📋 TGE DETAILS",
         "",
         f"🪙 Token: {tge.token}",
         f"📄 Contract: {tge.contract}",
         f"🎁 Offering: {_fmt(tge.offering)} {tge.token}",
-        "",
         (
-            f"💲 Token Price: {_fmt(tge.token_price_bnb)} BNB  ≈ "
+            f"💲 Token Price: {_fmt(tge.token_price_bnb)} BNB ≈ "
             f"{_usd(tge.token_price_bnb, tge.bnb_usd)}"
         ),
         f"🎯 Target Raise: {_fmt(tge.target_bnb, 4)} BNB ≈ {_usd(tge.target_bnb, tge.bnb_usd)}",
         f"👤 User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
+        "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
         f"🎯 Required Alpha Points: {_fmt(tge.required_points, 0)}",
-        "cost :",
+        f"💰 Cost: {_fmt(tge.cost)}",
         f"⚡️ TGE Type: {'Oversubscribed' if over else (tge.campaign_type or 'N/A')}",
     ]
     if over:
@@ -82,16 +82,19 @@ def render_tge_detected(tge: TGE) -> str:
     else:
         lines.append(f"🎟 Available Slots: {_fmt(tge.slots, 0)}")
     lines += [
+        "",
         "━━━━━━━━━━━━━━━━━━━━",
         "",
         f"⏳ Duration: {_duration(tge.start_utc, tge.end_utc)}",
-        "⌛️ Time Left:",
+        f"⌛️ Time Left: {countdown(tge.end_utc)}",
+        "",
         f"🟢 Start: {utc_time(tge.start_utc)}",
         f"🔴 End: {utc_time(tge.end_utc)}",
         "",
-        f'<a href="https://bscscan.com/address/{html.escape(tge.contract, quote=True)}">🔎 View on BSCscan</a>',
+        f"🔎 View on BSCscan: https://bscscan.com/address/{tge.contract}",
     ]
     return "\n".join(lines)
+
 
 def render_tge_started(tge: TGE) -> str:
     over = _oversubscribed(tge)
