@@ -154,8 +154,10 @@ class MarketService:
         snapshots: list[MarketSnapshot] = []
         try:
             pending = set(tasks)
+            deadline = asyncio.get_running_loop().time() + 3.0
             done, pending = await asyncio.wait(
-                pending, timeout=3.0, return_when=asyncio.FIRST_COMPLETED
+                pending, timeout=max(0.0, deadline - asyncio.get_running_loop().time()),
+                return_when=asyncio.FIRST_COMPLETED
             )
             while done:
                 for task in done:
@@ -177,7 +179,9 @@ class MarketService:
                 if not pending:
                     break
                 done, pending = await asyncio.wait(
-                    pending, timeout=3.0, return_when=asyncio.FIRST_COMPLETED
+                    pending,
+                    timeout=max(0.0, deadline - asyncio.get_running_loop().time()),
+                    return_when=asyncio.FIRST_COMPLETED,
                 )
             return snapshots
         finally:
