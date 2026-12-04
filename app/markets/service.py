@@ -110,7 +110,7 @@ class MarketService:
             if isinstance(result, Exception):
                 logger.warning(
                     "Alert market source %s failed for %s",
-                    provider.__class__.__name__, symbol, exc_info=result,
+                    provider.__class__.__name__, symbol, result,
                 )
                 continue
             if result is not None:
