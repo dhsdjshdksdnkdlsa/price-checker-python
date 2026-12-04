@@ -4,6 +4,8 @@ import json
 import logging
 from urllib.parse import urlparse
 
+from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
+
 logger = logging.getLogger(__name__)
 START_URL = "https://pancakeswap.finance/swap?chain=bsc"
 
@@ -19,6 +21,7 @@ class PancakeSwapFrontendMonitor:
         self.database = database
         self.interval_seconds = max(15, interval_seconds)
         self._capture_tasks: set[asyncio.Task] = set()
+        self.campaign_parser = BinanceWalletCampaignParser(database)
 
     async def _capture(self, response) -> None:
         request = response.request
@@ -56,6 +59,11 @@ class PancakeSwapFrontendMonitor:
                     "Captured PancakeSwap frontend JSON response: %s (%s)",
                     parsed.netloc, request.method,
                 )
+            try:
+                page_url = response.frame.url
+            except Exception:
+                page_url = START_URL
+            await self.campaign_parser.process_response(request_url, page_url, payload)
         except Exception:
             logger.exception("Could not persist PancakeSwap response")
 
