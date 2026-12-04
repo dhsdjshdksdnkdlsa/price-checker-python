@@ -178,7 +178,7 @@ class BinanceWalletCampaignParser:
             saved += 1
 
             if (
-                campaign_type in {"PRE-TGE", "TGE"}
+                campaign_type in {"PRE-ACCESS", "PRE-TGE", "TGE"}
                 and self.tge_lifecycle is not None
                 and self.market_service is not None
             ):
