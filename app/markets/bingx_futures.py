@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class BingXFuturesProvider:
@@ -9,7 +10,10 @@ class BingXFuturesProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}-USDT"
+        symbol, quote = split_pair(symbol)
+        if quote != "USDT":
+            return None
+        pair = f"{symbol}-{quote}"
         try:
             payload = await self.http.get_json(
                 f"{self.BASE}/openApi/swap/v2/quote/ticker", params={"symbol": pair}
@@ -24,6 +28,7 @@ class BingXFuturesProvider:
                 change_24h=float(item["priceChangePercent"]),
                 source="BingX Perpetual",
                 market_type="perpetual",
+                quote_asset=quote,
             )
         except (KeyError, TypeError, ValueError):
             return None
