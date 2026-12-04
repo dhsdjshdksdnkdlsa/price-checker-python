@@ -176,7 +176,9 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
     ]
     lines.extend(html.escape(task) for task in campaign.tasks)
     for group in campaign.reward_groups:
-        winner_count = group.winner_count if group.winner_count is not None else group.slots
+        winner_count = group.winner_count if group.winner_count is not None else (
+            None if group.random_winners else group.slots
+        )
         per_winner = group.reward_per_slot
         total_allocated = (
             per_winner * winner_count
