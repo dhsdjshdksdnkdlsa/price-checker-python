@@ -20,7 +20,9 @@ class OKXSpotProvider:
                 params={"instId": inst, "bar": "1H", "limit": "2"},
             )
             candle = candles.get("data", [])[0]
-            price, open_1h = float(item["last"]), float(candle[1])
+            price = float(item["last"])
+            open_1h = float(candle[1])
+            open_24h = float(item["open24h"])
             return MarketSnapshot(
                 symbol=symbol.upper(),
                 price=price,
@@ -28,6 +30,9 @@ class OKXSpotProvider:
                 volume_1h=float(candle[6]),
                 high_24h=float(item["high24h"]),
                 low_24h=float(item["low24h"]),
+                change_24h=((price - open_24h) / open_24h * 100)
+                if open_24h
+                else None,
                 change_1h=((price - open_1h) / open_1h * 100) if open_1h else None,
                 source="OKX",
             )
