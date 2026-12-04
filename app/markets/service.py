@@ -22,6 +22,7 @@ from app.markets.bingx import BingXSpotProvider
 from app.markets.coinbase import CoinbaseSpotProvider
 from app.markets.htx import HTXSpotProvider
 from app.markets.upbit import UpbitSpotProvider
+from app.markets.weex import WEEXSpotProvider
 from app.services.http import HttpClient
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ class MarketService:
             CoinbaseSpotProvider(self.http),
             HTXSpotProvider(self.http),
             UpbitSpotProvider(self.http),
+            WEEXSpotProvider(self.http),
         ]
         self.futures_providers = [
             BinanceFuturesProvider(self.http),
