@@ -66,6 +66,10 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
     assert len(bot.sent) == 3
     assert "💹 BNB Price: $777" in bot.sent[2]["text"]
 
+    tge.participants = None
+    assert not await lifecycle.ingest("tge-missing-participants", tge, "active")
+    assert len(bot.sent) == 3
+
 
 @pytest.mark.asyncio
 async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> None:
