@@ -130,7 +130,7 @@ async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
-        "🛠 Price Checker is running. Use /coin, /alpha, /prep or /alert."
+        "🛠 Price Checker is running. Use /coin, /perp, /alpha or /alert."
     )
 
 
@@ -342,7 +342,7 @@ def register_handlers(application: Application) -> None:
     application.add_handler(CommandHandler("status", status_command))
     application.add_handler(CommandHandler("coin", coin_command))
     application.add_handler(CommandHandler("alpha", alpha_command))
-    application.add_handler(CommandHandler("prep", prep_command))
+    application.add_handler(CommandHandler("perp", prep_command))
     application.add_handler(CommandHandler("alert", alert_command))
     application.add_handler(CommandHandler("airdrop", airdrop_command))
     application.add_handler(CommandHandler("TGE", tge_command))
