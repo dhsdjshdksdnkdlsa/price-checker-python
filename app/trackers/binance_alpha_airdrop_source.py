@@ -6,6 +6,8 @@ from app.trackers.alpha_airdrop import AlphaAirdrop
 
 
 class _VisibleText(HTMLParser):
+    BLOCK_TAGS = {"p", "div", "li", "br", "h1", "h2", "h3", "h4", "tr"}
+
     def __init__(self) -> None:
         super().__init__()
         self.parts: list[str] = []
@@ -14,10 +16,14 @@ class _VisibleText(HTMLParser):
     def handle_starttag(self, tag, attrs) -> None:
         if tag.lower() in {"script", "style", "noscript"}:
             self._hidden += 1
+        elif not self._hidden and tag.lower() in self.BLOCK_TAGS:
+            self.parts.append("\n")
 
     def handle_endtag(self, tag) -> None:
         if tag.lower() in {"script", "style", "noscript"} and self._hidden:
             self._hidden -= 1
+        elif not self._hidden and tag.lower() in self.BLOCK_TAGS:
+            self.parts.append("\n")
 
     def handle_data(self, data) -> None:
         if not self._hidden:
@@ -27,8 +33,12 @@ class _VisibleText(HTMLParser):
 def _text(html: str) -> str:
     parser = _VisibleText()
     parser.feed(html)
-    return re.sub(r"[ \t]+", " ", " ".join(parser.parts)).strip()
-
+    lines = []
+    for line in "".join(parser.parts).splitlines():
+        cleaned = re.sub(r"[ \t]+", " ", line).strip()
+        if cleaned:
+            lines.append(cleaned)
+    return "\n".join(lines)
 
 def _field(text: str, labels: tuple[str, ...], pattern: str) -> str | None:
     label_pattern = "|".join(re.escape(label) for label in labels)
