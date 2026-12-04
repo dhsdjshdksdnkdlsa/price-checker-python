@@ -14,3 +14,4 @@ class MarketSnapshot:
     change_1h: float | None = None
     source: str = "N/A"
     market_type: str = "spot"
+    quote_asset: str = "USDT"
