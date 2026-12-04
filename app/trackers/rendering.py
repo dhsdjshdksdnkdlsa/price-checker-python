@@ -204,11 +204,7 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
     ]
     lines.extend(html.escape(task) for task in campaign.tasks)
     for group in campaign.reward_groups:
-        winner_count = (
-            group.winner_count
-            if group.winner_count is not None
-            else (None if group.random_winners else group.slots)
-        )
+        winner_count = group.winner_count if group.random_winners else group.slots
         per_winner = group.reward_per_slot
         total_allocated = (
             per_winner * winner_count
@@ -265,17 +261,74 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
     return "\n".join(lines)
 
 
-def render_booster_live_notification(campaign: BoosterCampaign) -> str:
-    rendered = render_booster_campaign(campaign)
-    rendered = rendered.replace("🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🌟 𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘", 1)
-    replacement = (
-        f"⌛️ Time Left: {countdown(campaign.ends_utc)}\n"
-        f"⏰ Starts: {html.escape(utc_time(campaign.starts_utc, detailed=True))}\n"
-        f"⏳ Ends: {html.escape(utc_time(campaign.ends_utc, detailed=True))}"
-    )
-    return re.sub(
-        r"⏳ End Time: [^\n]*\n⌛️ Time Left: [^\n]*",
-        replacement,
-        rendered,
-        count=1,
-    )
+def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
+    if not campaign.live_verified:
+        raise ValueError("Only verified live Booster campaigns may be announced")
+
+    lines = [
+        "🌟 NEW BOOSTER CAMPAIGN",
+        "",
+        "━━━━━━━━━━━━━━━━━━━",
+        "",
+        f"📛 Name: {html.escape(campaign.name)}",
+        f"💰 Reward Pool: {html.escape(campaign.reward_pool or 'N/A')}",
+        f"🎯 Alpha Points: {html.escape(campaign.alpha_points or 'N/A')}",
+        f"💵 Deduct: {html.escape(campaign.cost or 'N/A')}",
+        "",
+        "📋 TASKS:",
+        "",
+    ]
+    lines.extend(html.escape(task) for task in campaign.tasks)
+
+    for group in campaign.reward_groups:
+        task_label = ", ".join(html.escape(name) for name in group.task_names)
+        if group.random_winners:
+            heading = "🎲 LUCKY DRAW"
+            count_line = (
+                f"👥 Winners: {group.winner_count} random users"
+                if group.winner_count is not None else "👥 Winners: TBA"
+            )
+            formula = "Allocation ÷ winners = reward per winner"
+        else:
+            heading = "🏆 BOOSTER REWARD"
+            count_line = (
+                f"🎟️ Total Quota: {group.slots}"
+                if group.slots is not None else "🎟️ Total Quota: TBA"
+            )
+            formula = "Allocation ÷ quota = reward per slot"
+
+        if group.tier_label:
+            heading += f" — {html.escape(group.tier_label)}"
+        if task_label:
+            heading += f" ({task_label})"
+
+        per_winner = group.reward_per_slot
+        reward_text = (
+            f"🎁 Reward: {_fmt(per_winner, 6)} {html.escape(group.reward_currency)}"
+            if per_winner is not None
+            else f"🎁 Reward: TBA {html.escape(group.reward_currency)}"
+        )
+        if (
+            per_winner is not None
+            and group.reward_currency.upper() == "USDC"
+            and campaign.usdc_usd is not None
+        ):
+            reward_text += f" (~$" + f"{_fmt(per_winner * campaign.usdc_usd, 2)})"
+
+        lines += ["", heading, "", count_line, reward_text]
+        if group.eligibility:
+            lines.append(f"📌 Eligibility: {html.escape(group.eligibility)}")
+        lines += ["", "🧮 Calculation:", formula]
+
+    lines += [
+        "",
+        f"⏰ 𝗦𝘁𝗮𝗿𝘁𝘀: {html.escape(utc_time(campaign.starts_utc, detailed=True))}",
+        f"⏳ 𝗘𝗻𝗱𝘀: {html.escape(utc_time(campaign.ends_utc, detailed=True))}",
+        "",
+        (
+            f'🚀 <a href="{html.escape(campaign.url, quote=True)}">Open Booster</a>'
+            if campaign.url and campaign.url.startswith(("https://", "http://"))
+            else "🚀 Open Booster: N/A"
+        ),
+    ]
+    return "\n".join(lines)
