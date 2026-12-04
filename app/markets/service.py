@@ -134,7 +134,7 @@ class MarketService:
         for provider, result in zip(providers, results):
             if isinstance(result, Exception):
                 logger.warning(
-                    "Alert market source %s failed for %s",
+                    "Alert market source %s failed for %s: %r",
                     provider.__class__.__name__, symbol, result,
                 )
                 continue
