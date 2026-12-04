@@ -178,3 +178,42 @@ async def test_priority_lookup_uses_first_available_exchange_in_exact_order() ->
 
     assert result is bitget
     assert calls == ["Binance", "OKX", "Bitget"]
+
+
+
+async def test_configured_market_priority_and_alpha_separation() -> None:
+    service = MarketService()
+    try:
+        assert [provider.__class__.__name__ for provider in service.providers] == [
+            "BinanceSpotProvider",
+            "OKXSpotProvider",
+            "BitgetSpotProvider",
+            "BybitSpotProvider",
+            "MEXCSpotProvider",
+            "GateIOSpotProvider",
+            "KuCoinSpotProvider",
+            "KrakenSpotProvider",
+            "BingXSpotProvider",
+            "CoinbaseSpotProvider",
+            "HTXSpotProvider",
+            "UpbitSpotProvider",
+            "WEEXSpotProvider",
+        ]
+        assert service.alpha_provider.__class__.__name__ == "BinanceAlphaProvider"
+        assert all(
+            provider.__class__.__name__ != "BinanceAlphaProvider"
+            for provider in service.providers
+        )
+        assert [provider.__class__.__name__ for provider in service.futures_providers] == [
+            "BinanceFuturesProvider",
+            "OKXFuturesProvider",
+            "BitgetFuturesProvider",
+            "BybitFuturesProvider",
+            "MEXCFuturesProvider",
+            "GateIOFuturesProvider",
+            "KuCoinFuturesProvider",
+            "KrakenFuturesProvider",
+            "BingXFuturesProvider",
+        ]
+    finally:
+        await service.close()
