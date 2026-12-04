@@ -17,6 +17,11 @@ from app.markets.mexc_futures import MEXCFuturesProvider
 from app.markets.gateio import GateIOSpotProvider
 from app.markets.gateio_futures import GateIOFuturesProvider
 from app.markets.kucoin import KuCoinSpotProvider
+from app.markets.kraken import KrakenSpotProvider
+from app.markets.bingx import BingXSpotProvider
+from app.markets.coinbase import CoinbaseSpotProvider
+from app.markets.htx import HTXSpotProvider
+from app.markets.upbit import UpbitSpotProvider
 from app.services.http import HttpClient
 
 logger = logging.getLogger(__name__)
@@ -38,6 +43,11 @@ class MarketService:
             MEXCSpotProvider(self.http),
             GateIOSpotProvider(self.http),
             KuCoinSpotProvider(self.http),
+            KrakenSpotProvider(self.http),
+            BingXSpotProvider(self.http),
+            CoinbaseSpotProvider(self.http),
+            HTXSpotProvider(self.http),
+            UpbitSpotProvider(self.http),
         ]
         self.futures_providers = [
             BinanceFuturesProvider(self.http),
