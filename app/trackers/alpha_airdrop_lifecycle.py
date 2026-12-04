@@ -57,7 +57,7 @@ class AlphaAirdropLifecycle:
         if not ready:
             return False
 
-        if previous is None and notify:
+        if notify:
             message = render_detection(item)
             for chat_id in await self.database.get_subscribers():
                 delivery = await self.deliveries.get(TRACKER, campaign_id, chat_id, "detection")
@@ -70,7 +70,8 @@ class AlphaAirdropLifecycle:
                     )
                 except Exception:
                     logger.exception("Alpha airdrop detection send failed for %s", campaign_id)
-        elif previous is not None and notify:
+
+        if previous is not None and notify:
             try:
                 old_points = int(previous.get("required_points"))
                 new_points = int(item.required_points)
