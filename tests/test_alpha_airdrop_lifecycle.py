@@ -30,7 +30,7 @@ def complete_item(start: datetime, points: int = 200) -> AlphaAirdrop:
         campaign_type="FSFC",
         total_slots="1000",
         start_utc=start.isoformat(),
-        contract="0xabc",
+        contract="0x" + "a" * 40,
         claimed_percent=0,
         end_utc=(start + timedelta(hours=1)).isoformat(),
     )
@@ -67,7 +67,7 @@ async def test_airdrop_lifecycle_requires_verified_fields_and_edits_reminder(tmp
     assert len(bot.edited) == 2
     assert "ALPHA AIRDROP COMPLETED" in bot.edited[1]["text"]
     assert "Network: BNB Chain" in bot.edited[1]["text"]
-    assert "Contract: 0xabc" in bot.edited[1]["text"]
+    assert ("Contract: 0x" + "a" * 40) in bot.edited[1]["text"]
     assert "End Time:" in bot.edited[1]["text"]
 
 
@@ -113,3 +113,5 @@ async def test_postponed_airdrop_sends_unknown_then_verified_start_update(tmp_pa
     assert bot.sent[1]["text"].startswith("⏸️ ALPHA AIRDROP")
     assert "🆕 New Start:" in bot.sent[1]["text"]
     assert "📋 Status: Pending" in bot.sent[1]["text"]
+    assert "🌐 Network: BNB Chain" in bot.sent[1]["text"]
+    assert ("📄 Contract: 0x" + "a" * 40) in bot.sent[1]["text"]
