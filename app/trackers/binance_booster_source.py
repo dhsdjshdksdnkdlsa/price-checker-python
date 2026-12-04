@@ -32,6 +32,33 @@ def _int(value: str | None) -> int | None:
     return int(amount) if amount is not None else None
 
 
+def _reward_group(block: str, task_names: list[str]) -> RewardGroup:
+    pool_text = _field(
+        block, ("Reward Pool", "Pool"), r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}"
+    )
+    reward_text = _field(
+        block, ("Reward Per Winner", "Reward Per Slot", "Reward"),
+        r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}",
+    )
+    slots = _int(_field(block, ("Slots", "Total Quota", "Quota"), r"[0-9][0-9,]*"))
+    winners = _int(_field(block, ("Winners", "Random Winners"), r"[0-9][0-9,]*"))
+    random_winners = "random" in block.lower()
+    denominator = winners if winners is not None else slots
+    pool = _amount(pool_text)
+    if pool is None and reward_text and denominator:
+        per_winner = _amount(reward_text)
+        pool = per_winner * denominator if per_winner is not None else None
+    currency_match = re.search(
+        r"\b(USDC|USDT|BNB|BTC|ETH)\b", pool_text or reward_text or "", re.I
+    )
+    currency = currency_match.group(1).upper() if currency_match else "USDC"
+    return RewardGroup(
+        task_names=task_names, reward_pool=pool, slots=slots,
+        reward_currency=currency, winner_count=winners,
+        random_winners=random_winners,
+    )
+
+
 def parse_booster_article(title: str, html: str, url: str,
                           usdc_usd: Decimal | None = None) -> BoosterCampaign | None:
     if "booster" not in title.lower():
@@ -53,8 +80,7 @@ def parse_booster_article(title: str, html: str, url: str,
     cost = _field(text, ("Cost", "Fee"), r"[^\n|]{1,50}")
     start_raw = _field(text, ("Starts", "Start Time", "Campaign Start"), r"[^\n|]{8,60}")
     end_raw = _field(text, ("Ends", "End Time", "Campaign End"), r"[^\n|]{8,60}")
-    starts = _start_time(start_raw)
-    ends = _start_time(end_raw)
+    starts, ends = _start_time(start_raw), _start_time(end_raw)
 
     group_headers = [
         index for index, line in enumerate(lines)
@@ -68,33 +94,13 @@ def parse_booster_article(title: str, html: str, url: str,
             heading = lines[start_index]
             task_label = re.search(r"\(([^)]*)\)", heading)
             task_names = [task_label.group(1)] if task_label else []
-            pool_text = _field(
-                block, ("Reward Pool", "Pool"), r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}"
-            )
-            slots = _int(_field(block, ("Slots", "Total Quota", "Quota"), r"[0-9][0-9,]*"))
-            winners = _int(_field(block, ("Winners", "Random Winners"), r"[0-9][0-9,]*"))
-            random_winners = "random" in block.lower()
-            currency_match = re.search(r"\b(USDC|USDT|BNB|BTC|ETH)\b", pool_text or "", re.I)
-            currency = currency_match.group(1).upper() if currency_match else "USDC"
-            groups.append(RewardGroup(
-                task_names=task_names, reward_pool=_amount(pool_text), slots=slots,
-                reward_currency=currency, winner_count=winners,
-                random_winners=random_winners,
-            ))
+            groups.append(_reward_group(block, task_names))
     else:
-        pool_text = _field(
-            text, ("Reward Pool",), r"[0-9][0-9,.]*\s*[A-Za-z]{2,10}"
+        group = _reward_group(
+            text, ["All campaign tasks"] if tasks else []
         )
-        slots = _int(_field(text, ("Slots", "Total Quota", "Quota"), r"[0-9][0-9,]*"))
-        winners = _int(_field(text, ("Winners", "Random Winners"), r"[0-9][0-9,]*"))
-        currency_match = re.search(r"\b(USDC|USDT|BNB|BTC|ETH)\b", pool_text or "", re.I)
-        currency = currency_match.group(1).upper() if currency_match else "USDC"
-        if pool_text or slots:
-            groups.append(RewardGroup(
-                task_names=["All campaign tasks"], reward_pool=_amount(pool_text),
-                slots=slots, reward_currency=currency, winner_count=winners,
-                random_winners="random" in text.lower(),
-            ))
+        if group.reward_pool is not None or group.slots is not None:
+            groups.append(group)
 
     if not groups:
         return None
