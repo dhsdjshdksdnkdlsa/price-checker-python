@@ -20,7 +20,7 @@ async def post_init(application: Application) -> None:
     database = application.bot_data["database"]
     settings = application.bot_data["settings"]
     await database.initialize()
-    market_service = MarketService()
+    market_service = MarketService(settings.coinmarketcap_api_key)
     application.bot_data["market_service"] = market_service
     manager: TrackerManager = application.bot_data["tracker_manager"]
     manager.register(
