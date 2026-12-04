@@ -2,6 +2,13 @@ from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
 
 
+ALLOWED_BINANCE_STOCK_TOKENS = {"TSLAB", "NVDAB", "GOOGLB", "AAPLB"}
+KNOWN_STOCK_BASES = {
+    "TSLA", "NVDA", "GOOGL", "AAPL", "MSFT", "AMZN", "META", "MSTR",
+    "COIN", "NFLX", "SPY", "QQQ", "IWM", "TQQQ", "SQQQ",
+}
+
+
 class BinanceSpotProvider:
     BASE = "https://api.binance.com"
 
@@ -9,7 +16,14 @@ class BinanceSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}USDT"
+        symbol = symbol.upper()
+        if (
+            symbol.endswith("B")
+            and symbol[:-1] in KNOWN_STOCK_BASES
+            and symbol not in ALLOWED_BINANCE_STOCK_TOKENS
+        ):
+            return None
+        pair = f"{symbol}USDT"
         try:
             ticker = await self.http.get_json(
                 f"{self.BASE}/api/v3/ticker/24hr", params={"symbol": pair}
