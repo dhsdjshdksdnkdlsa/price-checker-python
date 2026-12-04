@@ -44,9 +44,7 @@ class AlphaAirdropLifecycle:
     async def initialize(self) -> None:
         await self.deliveries.initialize()
 
-    async def notify_token_contract(
-        self, contract: str, token: str, network: str = "BSC"
-    ) -> bool:
+    async def notify_token_contract(self, contract: str, token: str, network: str = "BSC") -> bool:
         if not re.fullmatch(r"0x[a-fA-F0-9]{40}", str(contract or "")):
             return False
         item = AlphaAirdrop(token=token or "N/A", network=network, contract=contract)
