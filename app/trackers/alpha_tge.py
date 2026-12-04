@@ -29,9 +29,15 @@ class TGE:
         return oversubscription(self.raised_bnb, self.target_bnb)
 
     def allocation(self, contribution: Decimal) -> Decimal | None:
-        if self.offering is None or self.target_bnb is None or self.raised_bnb is None:
+        if self.token_price_bnb is None or self.token_price_bnb <= 0:
             return None
-        return tge_allocation(contribution, self.target_bnb, self.offering, self.raised_bnb)
+        if self.campaign_type and "OVER" in self.campaign_type.upper():
+            if self.offering is None or self.target_bnb is None or self.raised_bnb is None:
+                return None
+            return tge_allocation(
+                contribution, self.target_bnb, self.offering, self.raised_bnb
+            )
+        return contribution / self.token_price_bnb
 
     def financials(self, contribution: Decimal) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
         allocation = self.allocation(contribution)
