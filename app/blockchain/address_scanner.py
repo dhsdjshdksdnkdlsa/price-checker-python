@@ -7,9 +7,11 @@ from app.blockchain.bscscan import BscScanClient
 
 logger = logging.getLogger(__name__)
 
+TGE_WALLET_ADDRESS = "0x46c84F9493aCB866a8465B0EB16AE2da1E404922"
 WATCHED_ADDRESSES = {
     "alpha_airdrop": "0x73D8bD54F7Cf5FAb43fE4Ef40A62D390644946Db",
-    "alpha_tge": "0x46c84F9493aCB866a8465B0EB16AE2da1E404922",
+    "alpha_tge": TGE_WALLET_ADDRESS,
+    "binance_wallet": TGE_WALLET_ADDRESS,
     "booster": "0x317Cd61fa24e2E4068b4C47Bd58D5fC9f4E7A12b",
 }
 
