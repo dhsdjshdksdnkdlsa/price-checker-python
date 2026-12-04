@@ -173,7 +173,8 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     except ValueError:
         await update.effective_message.reply_text("Enter a valid symbol and positive target price.")
         return
-    snapshot = await _market_service(context).spot(symbol)
+    snapshots = await _market_service(context).spot_all(symbol)
+    snapshot = snapshots[0] if snapshots else None
     if snapshot is None or snapshot.price is None:
         await update.effective_message.reply_text(
             "⚠️ Cannot create alert: current verified spot price is unavailable."
