@@ -18,6 +18,7 @@ class TGE:
     token_price_bnb: Decimal | None = None
     bnb_usd: Decimal | None = None
     participants: int | None = None
+    slots: int | None = None
     start_utc: str | None = None
     end_utc: str | None = None
     campaign_type: str | None = None
