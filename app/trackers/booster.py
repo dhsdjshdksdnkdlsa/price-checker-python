@@ -36,3 +36,4 @@ class BoosterCampaign:
     ends_utc: str | None = None
     url: str | None = None
     live_verified: bool = False
+    usdc_usd: Decimal | None = None
