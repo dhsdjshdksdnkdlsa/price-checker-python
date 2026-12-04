@@ -27,7 +27,7 @@ class BitgetFuturesProvider:
                 high_24h=float(item["high24h"]),
                 low_24h=float(item["low24h"]),
                 change_24h=float(item["change24h"]) * 100,
-                source="Bitget USDT Perpetual",
+                source=f"Bitget {quote} Perpetual",
                 market_type="perpetual",
                 quote_asset=quote,
             )
