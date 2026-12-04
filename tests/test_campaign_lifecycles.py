@@ -155,5 +155,12 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     ended = render_tge_ended(tge)
     assert "🏁 BINANCE ALPHA TGE ENDED" in ended
     assert "👥 Final Participants: 50,000" in ended
+    assert "💎 ALLOCATION CALCULATIONS" in ended
+    assert "At Maximum Cap (6 BNB)" in ended
+    assert "At 1 BNB (1 BNB)" in ended
+    assert "🎁 Allocation:" in ended
+    assert "💸 Cost:" in ended
+    assert "🔄 Refund:" in ended
+    assert "⚡️ Oversub: 1.7x" in ended
     assert "💹 BNB Price: $748.5" in ended
     assert "🏁 End Time:" in ended
