@@ -150,3 +150,32 @@ async def test_priority_lookup_uses_fallback_only_after_binance_fails() -> None:
 
     assert result is okx
     assert calls == ["Binance", "OKX"]
+
+
+
+async def test_priority_lookup_uses_first_available_exchange_in_exact_order() -> None:
+    service = object.__new__(MarketService)
+    calls = []
+
+    class OrderedProvider:
+        def __init__(self, name, result):
+            self.name = name
+            self.result = result
+
+        async def lookup(self, _symbol):
+            calls.append(self.name)
+            return self.result
+
+    bitget = MarketSnapshot(symbol="BTC", price=102, source="Bitget")
+    result = await service._priority_lookup(
+        [
+            OrderedProvider("Binance", None),
+            OrderedProvider("OKX", None),
+            OrderedProvider("Bitget", bitget),
+            OrderedProvider("Bybit", MarketSnapshot(symbol="BTC", price=103, source="Bybit")),
+        ],
+        "BTC",
+    )
+
+    assert result is bitget
+    assert calls == ["Binance", "OKX", "Bitget"]
