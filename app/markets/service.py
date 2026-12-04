@@ -145,27 +145,40 @@ class MarketService:
         return await self._global_lookup(symbol)
 
     async def spot_all(self, symbol: str) -> list[MarketSnapshot]:
-        """Fetch all alert-monitored exchanges concurrently within a bounded wait."""
+        """Fetch monitored exchanges concurrently, preserving response arrival order."""
         providers = self.providers[:9]
-        tasks = [asyncio.create_task(provider.lookup(symbol)) for provider in providers]
+        tasks = {
+            asyncio.create_task(provider.lookup(symbol)): provider
+            for provider in providers
+        }
+        snapshots: list[MarketSnapshot] = []
         try:
-            done, _pending = await asyncio.wait(tasks, timeout=3.0)
-            snapshots = []
-            for provider, task in zip(providers, tasks):
-                if task not in done:
-                    continue
-                try:
-                    snapshot = task.result()
-                except Exception as exc:
-                    logger.warning(
-                        "Alert market source %s failed for %s: %r",
-                        provider.__class__.__name__,
-                        symbol,
-                        exc,
-                    )
-                    continue
-                if snapshot is not None:
-                    snapshots.append(snapshot)
+            pending = set(tasks)
+            done, pending = await asyncio.wait(
+                pending, timeout=3.0, return_when=asyncio.FIRST_COMPLETED
+            )
+            while done:
+                for task in done:
+                    provider = tasks[task]
+                    try:
+                        snapshot = task.result()
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:
+                        logger.warning(
+                            "Alert market source %s failed for %s: %r",
+                            provider.__class__.__name__,
+                            symbol,
+                            exc,
+                        )
+                        continue
+                    if snapshot is not None and snapshot.price is not None:
+                        snapshots.append(snapshot)
+                if not pending:
+                    break
+                done, pending = await asyncio.wait(
+                    pending, timeout=3.0, return_when=asyncio.FIRST_COMPLETED
+                )
             return snapshots
         finally:
             for task in tasks:
