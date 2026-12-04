@@ -8,8 +8,8 @@ def money(value: object, currency: str = "USD") -> str:
     except (InvalidOperation, TypeError, ValueError):
         return "N/A"
     if currency == "USD":
-        return f"${number:,.8f}".rstrip("0").rstrip(".")
-    return f"{number:,.8f}".rstrip("0").rstrip(".")
+        return f"${number:,.1f}"
+    return f"{number:,.1f}"
 
 
 def compact(value: object) -> str:
@@ -19,8 +19,8 @@ def compact(value: object) -> str:
         return "N/A"
     for threshold, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
         if abs(number) >= threshold:
-            return f"{number / threshold:.2f}{suffix}"
-    return f"{number:,.2f}"
+            return f"{number / threshold:.1f}{suffix}"
+    return f"{number:,.1f}"
 
 
 def change(value: object) -> str:
@@ -29,7 +29,7 @@ def change(value: object) -> str:
     except (TypeError, ValueError):
         return "N/A"
     arrow = "▲" if number > 0 else "▼" if number < 0 else "—"
-    return f"{arrow} {number:+.2f}%"
+    return f"{arrow} {number:+.1f}%"
 
 
 def utc_time(value: str | None, detailed: bool = False) -> str:
