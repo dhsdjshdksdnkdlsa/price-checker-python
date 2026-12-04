@@ -19,5 +19,5 @@ class Announcement:
 def announcement_heading(item: Announcement) -> str:
     exchange = item.exchange.upper()
     kind = "NEW " + exchange + (" CAMPAIGN" if item.campaign else " ANNOUNCEMENT")
-    icon = "🆕" if item.campaign else "📢"
+    icon = "📢"
     return f"{icon} {kind}"
