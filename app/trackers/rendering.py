@@ -204,3 +204,16 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
         f"🚀 Open Booster: {campaign.url or 'N/A'}",
     ]
     return "\n".join(lines)
+
+
+def render_booster_live_notification(campaign: BoosterCampaign) -> str:
+    rendered = render_booster_campaign(campaign)
+    rendered = rendered.replace(
+        "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🌟 𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘", 1
+    )
+    end_line = f"⏳ End Time: {campaign.ends_utc or 'N/A'}"
+    replacement = (
+        f"⏰ Starts: {campaign.starts_utc or 'N/A'}\n"
+        f"⏳ Ends: {campaign.ends_utc or 'N/A'}"
+    )
+    return rendered.replace(end_line, replacement, 1)
