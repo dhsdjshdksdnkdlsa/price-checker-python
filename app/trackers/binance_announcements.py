@@ -27,8 +27,8 @@ class BinanceAnnouncementScanner:
         self.http = http or HttpClient(timeout=10)
         self.interval_seconds = max(5, interval_seconds)
         self._owns_http = http is None
-        self._baseline_done = False
-        self._known_subscribers: set[int] = set()
+        self._catalog_baseline_done: set[int] = set()
+        self._chat_catalog_baselines: dict[int, set[int]] = {}
         self.alpha_lifecycle = alpha_lifecycle
         self.booster_lifecycle = booster_lifecycle
         self.market_service = market_service
@@ -118,7 +118,8 @@ class BinanceAnnouncementScanner:
                 if item is None:
                     continue
                 await self.alpha_lifecycle.ingest(
-                    code, item, campaign_status(item), notify=self._baseline_done
+                    code, item, campaign_status(item),
+                    notify=catalog_id in self._catalog_baseline_done
                 )
             except Exception:
                 logger.exception("Could not parse Binance Alpha airdrop article %s", code)
@@ -163,7 +164,8 @@ class BinanceAnnouncementScanner:
                 if status == "pending":
                     continue
                 await self.booster_lifecycle.ingest(
-                    code, campaign, status, notify=self._baseline_done
+                    code, campaign, status,
+                    notify=_catalog_id in self._catalog_baseline_done
                 )
             except Exception:
                 logger.exception("Could not parse Binance Booster article %s", code)
@@ -190,53 +192,56 @@ class BinanceAnnouncementScanner:
         batches = await asyncio.gather(
             *(self._fetch_catalog(cid) for cid in CATALOGS), return_exceptions=True
         )
+        rows_by_catalog: dict[int, list[dict]] = {}
         rows_with_catalog: list[tuple[dict, int]] = []
         for catalog_id, batch in zip(CATALOGS, batches):
             if isinstance(batch, Exception):
                 logger.warning("Binance announcement catalog %s failed: %s", catalog_id, batch)
                 continue
+            rows_by_catalog[catalog_id] = batch
             rows_with_catalog.extend((row, catalog_id) for row in batch)
 
         await self._process_alpha_airdrop_articles(rows_with_catalog)
         await self._process_booster_articles(rows_with_catalog)
 
         subscribers = set(await self.database.get_subscribers())
-        new_subscribers = subscribers - self._known_subscribers
-        if not self._baseline_done or new_subscribers:
-            target_chats = subscribers if not self._baseline_done else new_subscribers
-            for row, catalog_id in rows_with_catalog:
-                item = self._article(row, catalog_id)
-                if item:
-                    code = str(row.get("code") or row.get("id"))
-                    for chat_id in target_chats:
-                        await self._mark_seen(f"binance:{chat_id}:{code}", False)
-            self._baseline_done = True
-            logger.info("Binance announcement baseline updated for %d new chats", len(target_chats))
-
-        self._known_subscribers = subscribers
-        for row, catalog_id in rows_with_catalog:
-            item = self._article(row, catalog_id)
-            if item is None:
-                continue
-            code = str(row.get("code") or row.get("id"))
-            message = (
-                f"{announcement_heading(item)}\n\n"
-                f"📌 {html.escape(item.title)}\n🕒 {item.published_at}\n\n"
-                f'🔗 Event: <a href="{html.escape(item.url, quote=True)}">Open Event</a>'
-            )
+        for catalog_id, rows in rows_by_catalog.items():
+            if catalog_id not in self._catalog_baseline_done:
+                self._catalog_baseline_done.add(catalog_id)
             for chat_id in subscribers:
-                key = f"binance:{chat_id}:{code}"
-                if await self._seen(key):
+                chat_baselines = self._chat_catalog_baselines.setdefault(chat_id, set())
+                if catalog_id not in chat_baselines:
+                    for row in rows:
+                        item = self._article(row, catalog_id)
+                        if item:
+                            code = str(row.get("code") or row.get("id"))
+                            await self._mark_seen(f"binance:{chat_id}:{code}", False)
+                    chat_baselines.add(catalog_id)
+
+        for catalog_id, rows in rows_by_catalog.items():
+            for row in rows:
+                item = self._article(row, catalog_id)
+                if item is None:
                     continue
-                try:
-                    await self.bot.send_message(
-                        chat_id=chat_id, text=message, parse_mode="HTML",
-                        disable_web_page_preview=True,
-                    )
-                except Exception:
-                    logger.exception("Binance announcement send failed for chat %s", chat_id)
-                    continue
-                await self._mark_seen(key, True)
+                code = str(row.get("code") or row.get("id"))
+                message = (
+                    f"{announcement_heading(item)}\\n\\n"
+                    f"📌 {html.escape(item.title)}\\n🕒 {item.published_at}\\n\\n"
+                    f'🔗 Event: <a href="{html.escape(item.url, quote=True)}">Open Event</a>'
+                )
+                for chat_id in subscribers:
+                    key = f"binance:{chat_id}:{code}"
+                    if await self._seen(key):
+                        continue
+                    try:
+                        await self.bot.send_message(
+                            chat_id=chat_id, text=message, parse_mode="HTML",
+                            disable_web_page_preview=True,
+                        )
+                    except Exception:
+                        logger.exception("Binance announcement send failed for chat %s", chat_id)
+                        continue
+                    await self._mark_seen(key, True)
 
     async def run(self) -> None:
         try:
