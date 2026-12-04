@@ -12,8 +12,8 @@ class MarketService:
         self.coingecko = CoinGeckoProvider(self.http)
 
     async def spot(self, symbol: str) -> MarketSnapshot | None:
-        # CoinGecko is the first implemented global fallback; exchange adapters are added
-        # behind the priority registry after endpoint-specific validation.
+        # CoinGecko global spot fallback is implemented. Exchange-first adapters
+        # remain disabled until their current endpoints are validated.
         try:
             return await self.coingecko.lookup(symbol)
         except Exception:
@@ -21,11 +21,12 @@ class MarketService:
             return None
 
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
-        # Alpha-only lookup must not silently substitute an unrelated spot listing.
-        return await self.spot(symbol)
+        # Binance Alpha-only data must never be substituted with general spot data.
+        # Returns no result until the official Alpha market adapter is implemented.
+        return None
 
     async def futures(self, symbol: str) -> MarketSnapshot | None:
-        # Futures adapter integration is pending; never report spot values as futures.
+        # Never report spot values as perpetual futures values.
         return None
 
     async def close(self) -> None:
