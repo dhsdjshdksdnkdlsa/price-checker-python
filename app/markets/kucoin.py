@@ -15,11 +15,11 @@ class KuCoinSpotProvider:
                 f"{self.BASE}/api/v1/market/stats", params={"symbol": pair}
             )
             item = ticker.get("data", {})
-            price, open_price = float(item["last"]), float(item["open"])
+            price = float(item["last"])
             return MarketSnapshot(
                 symbol=symbol.upper(), price=price,
                 volume_24h=float(item["volValue"]),
-                high_24h=float(item["high"]), low_24h=float(item["低"]) if "低" in item else None,
+                high_24h=float(item["high"]), low_24h=float(item["low"]),
                 change_24h=float(item["changeRate"])*100,
                 change_1h=None, source="KuCoin",
             )
