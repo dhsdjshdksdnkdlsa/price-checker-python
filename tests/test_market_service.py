@@ -3,7 +3,6 @@ import asyncio
 from app.markets.models import MarketSnapshot
 from app.markets.service import MarketService
 
-
 class FakeProvider:
     def __init__(self, delay: float, result: MarketSnapshot | None) -> None:
         self.delay = delay
@@ -12,7 +11,6 @@ class FakeProvider:
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
         await asyncio.sleep(self.delay)
         return self.result
-
 
 async def test_strict_priority_waits_for_first_provider() -> None:
     service = object.__new__(MarketService)
@@ -25,7 +23,6 @@ async def test_strict_priority_waits_for_first_provider() -> None:
     )
     assert result is preferred
 
-
 async def test_fallback_only_when_higher_priority_has_no_data() -> None:
     service = object.__new__(MarketService)
     fallback = MarketSnapshot(symbol="BTC", price=101, source="OKX")
@@ -36,7 +33,6 @@ async def test_fallback_only_when_higher_priority_has_no_data() -> None:
     )
     assert result is fallback
 
-
 async def test_timed_out_provider_allows_next_exchange() -> None:
     service = object.__new__(MarketService)
     fallback = MarketSnapshot(symbol="BTC", price=101, source="OKX")
@@ -46,7 +42,6 @@ async def test_timed_out_provider_allows_next_exchange() -> None:
         timeout_seconds=0.03,
     )
     assert result is fallback
-
 
 async def test_spot_does_not_merge_global_rank_into_exchange_snapshot() -> None:
     service = object.__new__(MarketService)
@@ -60,7 +55,6 @@ async def test_spot_does_not_merge_global_rank_into_exchange_snapshot() -> None:
     result = await service.spot("BTC")
     assert result is exchange
     assert result.rank is None
-
 
 async def test_alpha_returns_only_binance_alpha_snapshot() -> None:
     service = object.__new__(MarketService)
@@ -80,7 +74,6 @@ async def test_alpha_returns_only_binance_alpha_snapshot() -> None:
     assert result is alpha
     assert result.source == "Binance Alpha"
 
-
 async def test_futures_returns_only_selected_exchange_snapshot() -> None:
     service = object.__new__(MarketService)
     futures = MarketSnapshot(symbol="BTC", price=100, source="Binance USDⓈ-M Perpetual")
@@ -88,7 +81,6 @@ async def test_futures_returns_only_selected_exchange_snapshot() -> None:
     result = await service.futures("BTC")
     assert result is futures
     assert result.source == "Binance USDⓈ-M Perpetual"
-
 
 async def test_priority_lookup_is_bounded_by_one_timeout_window() -> None:
     service = object.__new__(MarketService)
@@ -103,7 +95,6 @@ async def test_priority_lookup_is_bounded_by_one_timeout_window() -> None:
     elapsed = asyncio.get_running_loop().time() - started
     assert result is preferred
     assert elapsed < 0.14
-
 
 async def test_priority_lookup_attempts_binance_before_fallbacks() -> None:
     service = object.__new__(MarketService)
@@ -128,7 +119,6 @@ async def test_priority_lookup_attempts_binance_before_fallbacks() -> None:
     assert result is binance
     assert calls == ["Binance"]
 
-
 async def test_priority_lookup_uses_fallback_only_after_binance_fails() -> None:
     service = object.__new__(MarketService)
     calls = []
@@ -150,8 +140,6 @@ async def test_priority_lookup_uses_fallback_only_after_binance_fails() -> None:
 
     assert result is okx
     assert calls == ["Binance", "OKX"]
-
-
 
 async def test_priority_lookup_uses_first_available_exchange_in_exact_order() -> None:
     service = object.__new__(MarketService)
