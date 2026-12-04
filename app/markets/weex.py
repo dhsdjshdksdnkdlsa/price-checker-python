@@ -15,14 +15,11 @@ class WEEXSpotProvider:
                 f"{self.BASE}/api/v3/market/ticker/24hr", params={"symbol": pair}
             )
             item = payload[0] if isinstance(payload, list) else payload
-            price = float(item["lastPrice"])
-            opening = float(item["openPrice"])
             return MarketSnapshot(
-                symbol=symbol.upper(), price=price,
+                symbol=symbol.upper(), price=float(item["lastPrice"]),
                 volume_24h=float(item["quoteVolume"]),
                 high_24h=float(item["highPrice"]), low_24h=float(item["lowPrice"]),
-                change_24h=float(item["priceChangePercent"]),
-                change_1h=None,
+                change_24h=float(item["priceChangePercent"])*100,
                 source="WEEX",
             )
         except (KeyError, IndexError, TypeError, ValueError):
