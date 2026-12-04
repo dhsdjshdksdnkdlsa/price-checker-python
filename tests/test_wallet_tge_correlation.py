@@ -38,6 +38,7 @@ async def test_pre_access_tge_is_stored_separately_and_correlated(tmp_path) -> N
             "campaignId": "wallet-tge-1",
             "campaignName": "Example Token Sale",
             "campaignType": "PRE_ACCESS",
+            "campaignSource": "Binance Wallet",
             "type": "FSFC",
             "tokenSymbol": "EXM",
             "tokenAddress": "0x" + "a" * 40,
