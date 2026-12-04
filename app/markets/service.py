@@ -22,6 +22,7 @@ class MarketService:
         self.alpha_provider = BinanceAlphaProvider(self.http)
         self.futures_provider = BinanceFuturesProvider(self.http)
         self.providers = [
+            self.alpha_provider,
             BinanceSpotProvider(self.http),
             OKXSpotProvider(self.http),
             BitgetSpotProvider(self.http),
