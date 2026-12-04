@@ -48,7 +48,7 @@ def render_tge_detected(tge: TGE) -> str:
         "📋 TGE DETAILS", "",
         f"🪙 Token: {tge.token}",
         f"📄 Contract: {tge.contract}",
-        f"🎁 Offering: {_fmt(tge.offering)}",
+        f"🎁 Offering: {_fmt(tge.offering)} {tge.token}",
         f"💲 Token Price: {_fmt(tge.token_price_bnb)} BNB ≈ {_usd(tge.token_price_bnb, tge.bnb_usd)}",
         f"🎯 Target Raise: {_fmt(tge.target_bnb, 4)} BNB ≈ {_usd(tge.target_bnb, tge.bnb_usd)}",
         f"👤 User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
@@ -96,12 +96,12 @@ def render_tge_started(tge: TGE) -> str:
         "",
         "━━━━━━━━━━━━━━━━━━━━", "",
         "💰 ALLOCATION DETAILS", "",
-        f"🎁 Offering: {_fmt(tge.offering)}",
+        f"🎁 Offering: {_fmt(tge.offering)} {tge.token}",
         f"🎯 Target Raised: {_fmt(tge.target_bnb, 4)} BNB",
         f"👤 Per User Cap: {_fmt(tge.user_cap_bnb, 4)} BNB",
         f"💹 BNB Price: {_usd(Decimal('1'), tge.bnb_usd)}", "",
-        f"🟢 Start: {tge.start_utc or 'N/A'}",
-        f"🔴 End: {tge.end_utc or 'N/A'}",
+        f"🟢 Start: {utc_time(tge.start_utc)}",
+        f"🔴 End: {utc_time(tge.end_utc)}",
     ]
     return "\n".join(lines)
 
