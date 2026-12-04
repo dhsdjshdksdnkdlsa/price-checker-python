@@ -44,7 +44,7 @@ async def test_airdrop_lifecycle_requires_verified_fields_and_edits_reminder(tmp
     assert bot.sent == []
 
     item = complete_item(start)
-    assert await lifecycle.ingest("campaign-1", item)
+    assert await lifecycle.ingest("campaign-1", item, status="upcoming")
     assert len(bot.sent) == 1
     assert "NEW airdrop detect" in bot.sent[0]["text"]
 
