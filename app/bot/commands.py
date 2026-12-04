@@ -2,11 +2,11 @@ import ast
 import operator
 import re
 from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
+from telegram.constants import ChatType
+from telegram.ext import Application, ChatMemberHandler, CommandHandler, ContextTypes, MessageHandler, filters
 from app.markets.service import MarketService
 from app.markets.render import render_market
 from app.alerts.service import AlertService
-
 
 _SAFE_OPERATORS = {
     ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -48,6 +48,26 @@ def _market_service(context: ContextTypes.DEFAULT_TYPE) -> MarketService:
     return service
 
 
+async def bot_membership_changed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    change = update.my_chat_member
+    if change is None:
+        return
+    chat = change.chat
+    status = change.new_chat_member.status
+    if chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP, ChatType.CHANNEL):
+        return
+    database = context.application.bot_data["database"]
+    if status in ("member", "administrator"):
+        await database.register_subscriber(chat.id, chat.type, chat.title)
+        if chat.type != ChatType.CHANNEL:
+            await context.bot.send_message(
+                chat_id=chat.id,
+                text="✅ Price Checker is registered. Exchange announcements will be posted here.",
+            )
+    elif status in ("left", "kicked"):
+        await database.deactivate_subscriber(chat.id)
+
+
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "👋 Price Checker Python is online. Use /myid to see your Telegram ID."
@@ -87,7 +107,6 @@ async def _market_command(update: Update, context: ContextTypes.DEFAULT_TYPE, ki
     if not re.fullmatch(r"[A-Z0-9]{2,20}", symbol):
         await update.effective_message.reply_text("Please provide a valid token symbol.")
         return
-
     service = _market_service(context)
     snapshot = (await service.alpha(symbol) if kind == "alpha" else
                 await service.futures(symbol) if kind == "prep" else
@@ -118,14 +137,12 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         await update.effective_message.reply_text("Usage: /alert SYMBOL TARGET_PRICE")
         return
     try:
-        symbol = context.args[0].upper()
-        target = float(context.args[1])
+        symbol, target = context.args[0].upper(), float(context.args[1])
         if not re.fullmatch(r"[A-Z0-9]{2,20}", symbol) or target <= 0:
             raise ValueError
     except ValueError:
         await update.effective_message.reply_text("Enter a valid symbol and positive target price.")
         return
-    db = context.application.bot_data["database"]
     snapshot = await _market_service(context).spot(symbol)
     if snapshot is None or snapshot.price is None:
         await update.effective_message.reply_text(
@@ -133,7 +150,7 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         )
         return
     direction = "above" if target > snapshot.price else "below"
-    alert_id = await AlertService(db).create(
+    alert_id = await AlertService(context.application.bot_data["database"]).create(
         update.effective_chat.id, update.effective_user.id, symbol, target, direction
     )
     await update.effective_message.reply_text(
@@ -151,8 +168,7 @@ async def setwelcome_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.effective_message.reply_text("Usage: /setwelcome Your welcome message")
         return
     value = " ".join(context.args).strip()
-    db = context.application.bot_data["database"]
-    async with await db.connect() as connection:
+    async with await context.application.bot_data["database"].connect() as connection:
         await connection.execute(
             "INSERT INTO settings(key,value) VALUES('welcome_message',?) "
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=CURRENT_TIMESTAMP",
@@ -172,8 +188,7 @@ async def calculator_message(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not any(char in expression for char in "+*/%"):
         return
     try:
-        result = _safe_math(expression)
-        await message.reply_text(f"🧮 {result:g}")
+        await message.reply_text(f"🧮 {_safe_math(expression):g}")
     except (ValueError, ZeroDivisionError, OverflowError, SyntaxError):
         return
 
@@ -186,6 +201,9 @@ async def tracker_not_ready(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
 
 def register_handlers(application: Application) -> None:
+    application.add_handler(ChatMemberHandler(
+        bot_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER
+    ))
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("myid", myid_command))
     application.add_handler(CommandHandler("status", status_command))
