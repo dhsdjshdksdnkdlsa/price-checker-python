@@ -68,49 +68,25 @@ class MarketService:
             BingXFuturesProvider(self.http),
         ]
 
-    async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
-        for provider in (self.coingecko, self.coinmarketcap, self.coinpaprika):
-            try:
-                result = await provider.lookup(symbol)
-            except Exception:
-                logger.warning("Global market source failed for %s", symbol, exc_info=True)
-                continue
-            if result is not None:
-                return result
-        return None
-
-    async def _add_global_rank(self, snapshot: MarketSnapshot) -> MarketSnapshot:
-        try:
-            global_data = await self._global_lookup(snapshot.symbol)
-            if global_data is not None:
-                snapshot.rank = global_data.rank
-        except Exception:
-            logger.warning("Global rank enrichment unavailable for %s", snapshot.symbol)
-        return snapshot
-
-    async def _priority_lookup(
-        self, providers, symbol: str, per_provider_wait: float = 1.5
+    async def _parallel_priority(
+        self, providers, symbol: str, timeout_seconds: float
     ) -> MarketSnapshot | None:
         tasks = [asyncio.create_task(provider.lookup(symbol)) for provider in providers]
         try:
+            done, _pending = await asyncio.wait(tasks, timeout=timeout_seconds)
+            # Preserve configured source priority among responses received within the
+            # common deadline. A slow first exchange cannot delay every fallback.
             for provider, task in zip(providers, tasks):
-                try:
-                    snapshot = await asyncio.wait_for(
-                        asyncio.shield(task), timeout=per_provider_wait
-                    )
-                except TimeoutError:
-                    logger.debug(
-                        "Market source %s exceeded priority wait for %s",
-                        provider.__class__.__name__,
-                        symbol,
-                    )
+                if task not in done:
                     continue
-                except Exception:
+                try:
+                    snapshot = task.result()
+                except Exception as exc:
                     logger.warning(
-                        "Market source %s failed for %s",
+                        "Market source %s failed for %s: %r",
                         provider.__class__.__name__,
                         symbol,
-                        exc_info=True,
+                        exc,
                     )
                     continue
                 if snapshot is not None:
@@ -122,6 +98,22 @@ class MarketService:
                     task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
+    async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
+        providers = (self.coingecko, self.coinmarketcap, self.coinpaprika)
+        return await self._parallel_priority(providers, symbol, timeout_seconds=1.0)
+
+    async def _add_global_rank(self, snapshot: MarketSnapshot) -> MarketSnapshot:
+        try:
+            global_data = await self._global_lookup(snapshot.symbol)
+            if global_data is not None:
+                snapshot.rank = global_data.rank
+        except Exception:
+            logger.warning("Global rank enrichment unavailable for %s", snapshot.symbol)
+        return snapshot
+
+    async def _priority_lookup(self, providers, symbol: str) -> MarketSnapshot | None:
+        return await self._parallel_priority(providers, symbol, timeout_seconds=2.0)
+
     async def spot(self, symbol: str) -> MarketSnapshot | None:
         snapshot = await self._priority_lookup(self.providers, symbol)
         if snapshot is not None:
@@ -129,29 +121,39 @@ class MarketService:
         return await self._global_lookup(symbol)
 
     async def spot_all(self, symbol: str) -> list[MarketSnapshot]:
-        """Fetch all alert-monitored exchanges concurrently in priority order."""
+        """Fetch all alert-monitored exchanges concurrently within a bounded wait."""
         providers = self.providers[1:10]
-        results = await asyncio.gather(
-            *(provider.lookup(symbol) for provider in providers),
-            return_exceptions=True,
-        )
-        snapshots = []
-        for provider, result in zip(providers, results):
-            if isinstance(result, Exception):
-                logger.warning(
-                    "Alert market source %s failed for %s: %r",
-                    provider.__class__.__name__,
-                    symbol,
-                    result,
-                )
-                continue
-            if result is not None:
-                snapshots.append(result)
-        return snapshots
+        tasks = [asyncio.create_task(provider.lookup(symbol)) for provider in providers]
+        try:
+            done, _pending = await asyncio.wait(tasks, timeout=3.0)
+            snapshots = []
+            for provider, task in zip(providers, tasks):
+                if task not in done:
+                    continue
+                try:
+                    snapshot = task.result()
+                except Exception as exc:
+                    logger.warning(
+                        "Alert market source %s failed for %s: %r",
+                        provider.__class__.__name__,
+                        symbol,
+                        exc,
+                    )
+                    continue
+                if snapshot is not None:
+                    snapshots.append(snapshot)
+            return snapshots
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
         try:
-            snapshot = await self.alpha_provider.lookup(symbol)
+            snapshot = await asyncio.wait_for(
+                self.alpha_provider.lookup(symbol), timeout=2.0
+            )
             return await self._add_global_rank(snapshot) if snapshot else None
         except Exception:
             logger.exception("Binance Alpha lookup failed for %s", symbol)
