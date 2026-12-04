@@ -140,41 +140,65 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 async def _market_command(update: Update, context: ContextTypes.DEFAULT_TYPE, kind: str) -> None:
     args = context.args
     if not args:
-        await update.effective_message.reply_text(f"Usage: /{kind} [quantity] SYMBOL")
+        await update.effective_message.reply_text(
+            f"Usage: /{kind} [quantity] BASE [QUOTE] (default quote: USDT)"
+        )
         return
+
     quantity = None
+    pair_args = args
     if len(args) >= 2:
         try:
-            quantity = float(args[0])
-            if quantity <= 0:
+            candidate = float(args[0])
+            if candidate <= 0:
                 raise ValueError
-            symbol = args[1].upper()
+            quantity = candidate
+            pair_args = args[1:]
         except ValueError:
-            await update.effective_message.reply_text("Quantity must be a positive number.")
-            return
+            pass
+
+    if len(pair_args) == 1:
+        raw_pair = pair_args[0].upper()
+    elif len(pair_args) == 2:
+        raw_pair = f"{pair_args[0].upper()}/{pair_args[1].upper()}"
     else:
-        symbol = args[0].upper()
-    if not re.fullmatch(r"[A-Z0-9]{2,20}", symbol):
-        await update.effective_message.reply_text("Please provide a valid token symbol.")
+        await update.effective_message.reply_text(
+            f"Usage: /{kind} [quantity] BASE [QUOTE] (example: /{kind} BTC USDC)"
+        )
         return
+
+    try:
+        from app.markets.pairs import split_pair
+
+        base, quote = split_pair(raw_pair)
+    except ValueError as exc:
+        await update.effective_message.reply_text(f"⚠️ {exc}")
+        return
+
+    pair = f"{base}/{quote}"
+    if kind == "alpha" and quote != "USDT":
+        await update.effective_message.reply_text(
+            "⚠️ Binance Alpha currently provides USDT-quoted prices only."
+        )
+        return
+
     service = _market_service(context)
     snapshot = (
-        await service.alpha(symbol)
+        await service.alpha(base)
         if kind == "alpha"
-        else await service.futures(symbol)
+        else await service.futures(pair)
         if kind == "prep"
-        else await service.spot(symbol)
+        else await service.spot(pair)
     )
     if snapshot is None:
         await update.effective_message.reply_text(
-            "⚠️ Verified data is not available for this request yet. "
-            "The bot will not substitute unrelated market data."
+            f"⚠️ Verified data for {pair} is not available on the supported providers. "
+            "The bot will not substitute a different quote pair."
         )
         return
     await update.effective_message.reply_text(
         render_market(snapshot, quantity, include_rank=kind == "coin")
     )
-
 
 async def coin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await _market_command(update, context, "coin")
