@@ -244,6 +244,9 @@ class Database:
         query += " ORDER BY published_at DESC,id DESC LIMIT ?"
         params.append(limit if not topic else 1)
         async with await self.connect() as db:
+            await db.execute(
+                "DELETE FROM announcement_archive WHERE archived_at < datetime('now','-363 days')"
+            )
             cursor = await db.execute(query, params)
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
