@@ -30,8 +30,6 @@ async def watch_price_alerts(bot, database, market_service: MarketService,
                 if crossed is None:
                     continue
                 price = float(crossed.price)
-                # Deactivate before sending so a restart cannot duplicate a crossing.
-                await alerts.mark_triggered(int(alert["id"]))
                 try:
                     await bot.send_message(
                         chat_id=int(alert["chat_id"]),
@@ -43,8 +41,9 @@ async def watch_price_alerts(bot, database, market_service: MarketService,
                             f"🔎 Source: {crossed.source}"
                         ),
                     )
+                    await alerts.mark_triggered(int(alert["id"]))
                 except Exception:
-                    logger.exception("Failed sending alert %s", alert["id"])
+                    logger.exception("Failed sending or closing alert %s", alert["id"])
         except asyncio.CancelledError:
             raise
         except Exception:
