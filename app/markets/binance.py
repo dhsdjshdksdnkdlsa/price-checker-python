@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 ALLOWED_BINANCE_STOCK_TOKENS = {"TSLAB", "NVDAB", "GOOGLB", "AAPLB"}
 KNOWN_STOCK_BASES = {
@@ -28,14 +29,14 @@ class BinanceSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        symbol = symbol.upper()
+        symbol, quote = split_pair(symbol)
         if (
             symbol.endswith("B")
             and symbol[:-1] in KNOWN_STOCK_BASES
             and symbol not in ALLOWED_BINANCE_STOCK_TOKENS
         ):
             return None
-        pair = f"{symbol}USDT"
+        pair = f"{symbol}{quote}"
         try:
             ticker = await self.http.get_json(
                 f"{self.BASE}/api/v3/ticker/24hr", params={"symbol": pair}
@@ -63,4 +64,5 @@ class BinanceSpotProvider:
             change_24h=float(ticker["priceChangePercent"]),
             change_1h=change_1h,
             source="Binance",
+            quote_asset=quote,
         )
