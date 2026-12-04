@@ -80,4 +80,7 @@ async def test_claim_progress_is_aggregated_and_reminder_is_edited(tmp_path) -> 
     assert "Claimed: 100%" in bot.edited[-1]["text"]
     assert "ALPHA AIRDROP COMPLETED" in bot.edited[-1]["text"]
     assert await database.get_active_campaigns("alpha_airdrop") == []
-    assert len(bot.sent) == 1
+    assert len(bot.sent) == 2
+    assert "ALPHA TOKEN DETECTED" in bot.sent[1]["text"]
+    copy_button = bot.sent[1]["reply_markup"].inline_keyboard[0][0]
+    assert copy_button.copy_text.text == item.contract
