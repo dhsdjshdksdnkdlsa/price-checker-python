@@ -8,24 +8,26 @@ class FakeHttp:
         assert headers == {"Accept-Language": "en-US"}
         return {
             "code": "0",
-            "data": [{
-                "totalPage": "1",
-                "details": [
-                    {
-                        "annType": "announcements-campaigns",
-                        "title": "Trading rewards campaign",
-                        "url": "https://www.okx.com/help/sample-campaign",
-                        "pTime": "1796389200000",
-                        "businessPTime": "1796389200000",
-                    },
-                    {
-                        "annType": "announcements-new-listings",
-                        "title": "OKX listing example",
-                        "url": "https://www.okx.com/help/sample-listing",
-                        "pTime": "1796389200000",
-                    },
-                ],
-            }],
+            "data": [
+                {
+                    "totalPage": "1",
+                    "details": [
+                        {
+                            "annType": "announcements-campaigns",
+                            "title": "Trading rewards campaign",
+                            "url": "https://www.okx.com/help/sample-campaign",
+                            "pTime": "1796389200000",
+                            "businessPTime": "1796389200000",
+                        },
+                        {
+                            "annType": "announcements-new-listings",
+                            "title": "OKX listing example",
+                            "url": "https://www.okx.com/help/sample-listing",
+                            "pTime": "1796389200000",
+                        },
+                    ],
+                }
+            ],
         }
 
 

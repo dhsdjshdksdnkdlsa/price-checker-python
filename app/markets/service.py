@@ -151,9 +151,7 @@ class MarketService:
 
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
         try:
-            snapshot = await asyncio.wait_for(
-                self.alpha_provider.lookup(symbol), timeout=2.0
-            )
+            snapshot = await asyncio.wait_for(self.alpha_provider.lookup(symbol), timeout=2.0)
             return await self._add_global_rank(snapshot) if snapshot else None
         except Exception:
             logger.exception("Binance Alpha lookup failed for %s", symbol)

@@ -227,16 +227,11 @@ class AlphaTgeLifecycle:
             existing_participants = tge.participants or 0
             merged_raised = max(existing_raised, raised_onchain)
             merged_participants = max(existing_participants, len(participants))
-            if (
-                merged_raised == existing_raised
-                and merged_participants == existing_participants
-            ):
+            if merged_raised == existing_raised and merged_participants == existing_participants:
                 continue
             tge.raised_bnb = merged_raised
             tge.participants = merged_participants
-            await self.ingest(
-                record["campaign_id"], tge, record["status"], notify=False
-            )
+            await self.ingest(record["campaign_id"], tge, record["status"], notify=False)
 
     async def run_onchain_progress_loop(self, interval_seconds: int = 15) -> None:
         while True:

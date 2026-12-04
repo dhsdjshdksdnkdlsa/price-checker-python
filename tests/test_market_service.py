@@ -20,8 +20,10 @@ async def test_priority_prefers_first_source_when_both_finish_before_deadline() 
     preferred = MarketSnapshot(symbol="BTC", price=100, source="preferred")
     fast_fallback = MarketSnapshot(symbol="BTC", price=101, source="fallback")
     result = await service._parallel_priority(
-        [FakeProvider("preferred", 0.02, preferred),
-         FakeProvider("fallback", 0.001, fast_fallback)],
+        [
+            FakeProvider("preferred", 0.02, preferred),
+            FakeProvider("fallback", 0.001, fast_fallback),
+        ],
         "BTC",
         timeout_seconds=0.1,
     )
