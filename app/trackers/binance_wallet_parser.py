@@ -91,7 +91,7 @@ def _status(value: object, start: str | None, end: str | None) -> str:
 def _decimal(value) -> Decimal | None:
     if value in (None, ""):
         return None
-    match = re.search(r"[0-9][0-9,]*(?:\\.[0-9]+)?", str(value))
+    match = re.search(r"[0-9][0-9,]*(?:\.[0-9]+)?", str(value))
     if not match:
         return None
     try:
