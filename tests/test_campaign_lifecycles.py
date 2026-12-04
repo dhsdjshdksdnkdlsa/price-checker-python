@@ -6,6 +6,7 @@ import pytest
 from app.storage.database import Database
 from app.trackers.alpha_tge import TGE
 from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
+from app.trackers.rendering import render_tge_ended, render_tge_started
 from app.trackers.booster import BoosterCampaign, RewardGroup
 from app.trackers.booster_lifecycle import BoosterLifecycle
 
@@ -111,3 +112,48 @@ async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> 
 
     await lifecycle.ingest("booster-1", campaign, "active")
     assert len(bot.sent) == 1
+
+
+
+def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
+    tge = TGE(
+        token="EXAMPLE (EXM)",
+        contract="0x" + "a" * 40,
+        offering=Decimal("20000000"),
+        target_bnb=Decimal("7794.13"),
+        raised_bnb=Decimal("7794.13"),
+        user_cap_bnb=Decimal("6"),
+        token_price_bnb=Decimal("0.00038971"),
+        bnb_usd=Decimal("748"),
+        participants=50000,
+        slots=100000,
+        start_utc="2026-12-04T09:00:00Z",
+        end_utc="2026-12-04T10:00:00Z",
+        campaign_type="FSFC",
+        required_points=200,
+        cost=Decimal("1"),
+    )
+    started = render_tge_started(tge)
+    assert started.startswith("🚀 Binance Alpha TGE Started")
+    assert "💎 Total Tokens: 20,000,000" in started
+    assert "⚡️ Type: FSFC" in started
+    assert "🎯 Required Alpha Points: 200" in started
+    assert "🎟️ Slots: 100,000" in started
+    assert "💰 Other DETAILS" in started
+    assert "🎯 Target Raise: 7,794.13 BNB" in started
+    assert "👤 User Cap: 6 BNB" in started
+    assert "💰 Est. Price: 0.00038971 BNB (~$0.29)" in started
+    assert "👥 Total Participants: 50,000" in started
+    assert "Contract:" not in started
+
+    tge.raised_bnb = Decimal("13250.021")
+    oversubscribed = render_tge_started(tge)
+    assert "⚡️ Type: Oversubscribed" in oversubscribed
+    assert "Oversub: 1.70x" in oversubscribed
+    assert "Slots:" not in oversubscribed
+
+    ended = render_tge_ended(tge)
+    assert "🏁 BINANCE ALPHA TGE ENDED" in ended
+    assert "👥 Final Participants: 50,000" in ended
+    assert "💹 BNB Price: $748" in ended
+    assert "🏁 End Time:" in ended
