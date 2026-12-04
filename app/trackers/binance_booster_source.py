@@ -87,7 +87,10 @@ def parse_booster_article(
     group_headers = [
         index
         for index, line in enumerate(lines)
-        if "reward details" in line.lower() or "reward breakdown" in line.lower()
+        if any(
+            label in line.lower()
+            for label in ("reward details", "reward breakdown", "booster reward", "lucky draw")
+        )
     ]
     groups: list[RewardGroup] = []
     if group_headers:
