@@ -29,6 +29,8 @@ class AlphaAirdrop:
     start_utc: str | None = None
     contract: str | None = None
     claimed_percent: float | None = None
+    end_utc: str | None = None
+    postponed: bool = False
 
     def ready_for_announcement(self) -> bool:
         if not all(
@@ -69,16 +71,42 @@ def render_reminder(item: AlphaAirdrop) -> str:
         raise ValueError("Cannot remind about an unverified Alpha airdrop")
     claimed = item.claimed_percent if item.claimed_percent is not None else 0
     return (
-        "⏰ AIRDROP REMINDER\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
+        "⏰ BINANCE ALPHA AIRDROP REMINDER\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
         f"{_campaign_details(item)}\n⏳ Claim starts in 5 minutes\n"
         f"📊 Claimed: {claimed:g}%"
     )
 
 
+def render_postponed(item: AlphaAirdrop) -> str:
+    return (
+        "⏸️ ALPHA AIRDROP POSTPONED\\n\\n━━━━━━━━━━━━━━━━━━━━\\n\\n"
+        f"🪙 Token: {item.token or 'N/A'}\\n"
+        f"🌐 Network: {item.network or 'N/A'}\\n"
+        f"📄 Contract: {item.contract or 'N/A'}\\n"
+        "🆕 New Start: TBA\\n"
+        "📋 Status: Postponed"
+    )
+
+
+def render_postponed_time_update(item: AlphaAirdrop) -> str:
+    return (
+        "⏸️ ALPHA AIRDROP\\n\\n━━━━━━━━━━━━━━━━━━━━\\n\\n"
+        f"🪙 Token: {item.token or 'N/A'}\\n"
+        f"🌐 Network: {item.network or 'N/A'}\\n"
+        f"📄 Contract: {item.contract or 'N/A'}\\n"
+        f"🆕 New Start: {utc_time(item.start_utc)}\\n"
+        "📋 Status: Pending"
+    )
+
+
 def render_completion(item: AlphaAirdrop) -> str:
     return (
-        "🏁 ALPHA AIRDROP COMPLETED\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
-        f"🪙 Token: {item.token or 'N/A'}\n📊 Claimed: 100%"
+        "🏁 ALPHA AIRDROP COMPLETED\\n\\n━━━━━━━━━━━━━━━━━━━━\\n\\n"
+        f"🪙 Token: {item.token or 'N/A'}\\n"
+        f"🌐 Network: {item.network or 'N/A'}\\n"
+        f"📄 Contract: {item.contract or 'N/A'}\\n"
+        "📊 Claimed: 100%\\n\\n"
+        f"🏁 End Time: {utc_time(item.end_utc)}"
     )
 
 
