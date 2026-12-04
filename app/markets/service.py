@@ -190,6 +190,55 @@ class MarketService:
                     task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
+
+    async def first_spot_hit(
+        self, symbol: str, target: float, direction: str, timeout_seconds: float = 3.0
+    ) -> MarketSnapshot | None:
+        """Return as soon as an exchange reports a price crossing the target."""
+        if direction not in {"above", "below"}:
+            raise ValueError("direction must be above or below")
+        tasks = {
+            asyncio.create_task(provider.lookup(symbol)): provider
+            for provider in self.providers[:9]
+        }
+        pending = set(tasks)
+        deadline = asyncio.get_running_loop().time() + timeout_seconds
+        try:
+            while pending:
+                done, pending = await asyncio.wait(
+                    pending,
+                    timeout=max(0.0, deadline - asyncio.get_running_loop().time()),
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                if not done:
+                    break
+                for task in done:
+                    provider = tasks[task]
+                    try:
+                        snapshot = task.result()
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:
+                        logger.warning(
+                            "Alert market source %s failed for %s: %r",
+                            provider.__class__.__name__,
+                            symbol,
+                            exc,
+                        )
+                        continue
+                    if snapshot is None or snapshot.price is None:
+                        continue
+                    price = float(snapshot.price)
+                    hit = price >= target if direction == "above" else price <= target
+                    if hit:
+                        return snapshot
+            return None
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
         try:
             snapshot = await asyncio.wait_for(self.alpha_provider.lookup(symbol), timeout=2.0)
