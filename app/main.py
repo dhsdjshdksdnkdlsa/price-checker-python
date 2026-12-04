@@ -10,6 +10,8 @@ from app.trackers.manager import TrackerManager
 from app.trackers.binance_announcements import BinanceAnnouncementScanner
 from app.trackers.okx_announcements import OKXAnnouncementScanner
 from app.trackers.alpha_airdrop_lifecycle import AlphaAirdropLifecycle
+from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
+from app.trackers.booster_lifecycle import BoosterLifecycle
 from app.blockchain.address_scanner import BscAddressScanner
 from app.markets.service import MarketService
 from app.alerts.monitor import watch_price_alerts
@@ -44,9 +46,16 @@ async def post_init(application: Application) -> None:
             database, settings.bsc_rpc_url, settings.bscscan_api_key
         ).run,
     )
+
     airdrop_lifecycle = AlphaAirdropLifecycle(database, application.bot)
+    tge_lifecycle = AlphaTgeLifecycle(database, application.bot)
+    booster_lifecycle = BoosterLifecycle(database, application.bot)
     await airdrop_lifecycle.initialize()
+    await tge_lifecycle.initialize()
+    await booster_lifecycle.initialize()
     application.bot_data["alpha_airdrop_lifecycle"] = airdrop_lifecycle
+    application.bot_data["alpha_tge_lifecycle"] = tge_lifecycle
+    application.bot_data["booster_lifecycle"] = booster_lifecycle
     manager.register("alpha-airdrop-reminders", airdrop_lifecycle.run_reminder_loop)
     await manager.start()
     logger.info("Application startup completed")
