@@ -101,7 +101,7 @@ async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> 
     assert "⏳ Ends:" in bot.sent[0]["text"]
     message = bot.sent[0]["text"]
     assert '<a href="https://example.com/booster">Open Booster</a>' in message
-    assert "Total Allocation: 1000 USDC" in message
+    assert "Total Allocation: 1,000 USDC" in message
     assert "Remaining Quota: 0" in message
     assert message.index("⏳ Ends:") < message.index(
         '<a href="https://example.com/booster">Open Booster</a>'
