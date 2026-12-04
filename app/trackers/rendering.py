@@ -331,4 +331,31 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
             else "🚀 Open Booster: N/A"
         ),
     ]
-    return "\n".join(lines)
+    return "\n".join(lines)def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
+    rendered = render_booster_campaign(campaign)
+    rendered = rendered.replace(
+        "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🆕 NEW 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗖𝗔𝗠𝗣𝗔𝗜𝗚𝗡", 1
+    )
+    replacement = (
+        f"⏰ Starts: {html.escape(utc_time(campaign.starts_utc, detailed=True))}\\n"
+        f"⏳ Ends: {html.escape(utc_time(campaign.ends_utc, detailed=True))}"
+    )
+    return re.sub(
+        r"⏳ End Time: [^\\n]*\\n⌛️ Time Left: [^\\n]*",
+        replacement,
+        rendered,
+        count=1,
+    )
+
+
+def render_booster_live_notification(campaign: BoosterCampaign) -> str:
+    rendered = render_booster_campaign(campaign)
+    rendered = rendered.replace(
+        "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🌟 𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘", 1
+    )
+    return re.sub(
+        r"\\n\\n⏳ End Time: [^\\n]*\\n⌛️ Time Left: [^\\n]*",
+        "",
+        rendered,
+        count=1,
+    )
