@@ -225,8 +225,8 @@ class BinanceAnnouncementScanner:
                     continue
                 code = str(row.get("code") or row.get("id"))
                 message = (
-                    f"{announcement_heading(item)}\\n\\n"
-                    f"📌 {html.escape(item.title)}\\n🕒 {item.published_at}\\n\\n"
+                    f"{announcement_heading(item)}\n\n"
+                    f"📌 {html.escape(item.title)}\n🕒 {item.published_at}\n\n"
                     f'🔗 Event: <a href="{html.escape(item.url, quote=True)}">Open Event</a>'
                 )
                 for chat_id in subscribers:
