@@ -165,7 +165,22 @@ class AlphaAirdropLifecycle:
             delivery = await self.deliveries.get(
                 TRACKER, campaign_id, chat_id, "reminder"
             )
-            if delivery is None or delivery.get("completed"):
+            if delivery is None:
+                if completed and await self.deliveries.get(
+                    TRACKER, campaign_id, chat_id, "completion"
+                ) is None:
+                    try:
+                        sent = await self.bot.send_message(
+                            chat_id=chat_id, text=render_completion(item)
+                        )
+                        await self.deliveries.save(
+                            TRACKER, campaign_id, chat_id, sent.message_id, "completion",
+                            percent, True,
+                        )
+                    except Exception:
+                        logger.exception("Alpha airdrop completion send failed")
+                continue
+            if delivery.get("completed"):
                 continue
             if delivery.get("last_percent") is not None and percent == delivery["last_percent"]:
                 continue
@@ -178,6 +193,19 @@ class AlphaAirdropLifecycle:
                 )
             except Exception:
                 logger.exception("Alpha claim progress edit failed for %s", campaign_id)
+                if completed and await self.deliveries.get(
+                    TRACKER, campaign_id, chat_id, "completion"
+                ) is None:
+                    try:
+                        sent = await self.bot.send_message(
+                            chat_id=chat_id, text=render_completion(item)
+                        )
+                        await self.deliveries.save(
+                            TRACKER, campaign_id, chat_id, sent.message_id, "completion",
+                            percent, True,
+                        )
+                    except Exception:
+                        logger.exception("Alpha airdrop completion fallback failed")
 
     async def refresh_claim_progress(self) -> None:
         records = await self.campaigns.list_verified(TRACKER, ("active",))
