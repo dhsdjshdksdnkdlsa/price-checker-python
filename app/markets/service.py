@@ -84,6 +84,7 @@ class MarketService:
             if snapshot is not None and snapshot.price is not None:
                 return snapshot
         return None
+
     async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
         providers = (self.coingecko, self.coinmarketcap, self.coinpaprika)
         return await self._parallel_priority(providers, symbol, timeout_seconds=1.0)
