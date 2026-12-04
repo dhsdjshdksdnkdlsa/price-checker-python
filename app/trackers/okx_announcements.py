@@ -99,6 +99,9 @@ class OKXAnnouncementScanner:
             if item is None:
                 continue
             article_id = item.url
+            await self.database.save_announcement(
+                "okx", article_id, item.title, item.url, item.published_at, item.campaign
+            )
             message = (
                 f"{announcement_heading(item)}\n\n"
                 f"{html.escape(item.title)}\n\n🕒 {item.published_at}\n"
