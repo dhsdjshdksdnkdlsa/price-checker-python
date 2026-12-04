@@ -270,6 +270,8 @@ async def booster_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 reward_currency=group.get("reward_currency", "USDC"),
                 winner_count=group.get("winner_count"),
                 random_winners=bool(group.get("random_winners", False)),
+                tier_label=group.get("tier_label"),
+                eligibility=group.get("eligibility"),
             )
             for group in row.get("reward_groups", [])
         ]
