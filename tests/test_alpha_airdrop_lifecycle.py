@@ -52,12 +52,14 @@ async def test_airdrop_lifecycle_requires_verified_fields_and_edits_reminder(tmp
 
     item = complete_item(start)
     assert await lifecycle.ingest("campaign-1", item, status="upcoming")
-    assert len(bot.sent) == 1
+    assert len(bot.sent) == 2
     assert "NEW airdrop detect" in bot.sent[0]["text"]
+    assert "ALPHA TOKEN DETECTED" in bot.sent[1]["text"]
+    assert bot.sent[1]["reply_markup"] is not None
 
     await lifecycle.check_reminders(now=start - timedelta(minutes=5))
-    assert len(bot.sent) == 2
-    assert "BINANCE ALPHA AIRDROP REMINDER" in bot.sent[1]["text"]
+    assert len(bot.sent) == 3
+    assert "BINANCE ALPHA AIRDROP REMINDER" in bot.sent[2]["text"]
 
     await lifecycle.update_claimed_percent("campaign-1", 25)
     assert len(bot.edited) == 1
