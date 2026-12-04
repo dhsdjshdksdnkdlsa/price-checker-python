@@ -136,10 +136,10 @@ class AlphaAirdropLifecycle:
     async def update_claimed_percent(self, campaign_id: str, percent: float) -> None:
         if not 0 <= percent <= 100:
             raise ValueError("Claimed percentage must be between 0 and 100")
-        rows = await self.database.get_active_campaigns(TRACKER)
-        payload = next((row for row in rows if row.get("campaign_id") == campaign_id), None)
-        if payload is None:
+        record = await self.campaigns.get(TRACKER, campaign_id)
+        if record is None or not record.get("verified"):
             return
+        payload = record["payload"]
         item = AlphaAirdrop(**{
             key: payload.get(key) for key in (
                 "token", "network", "required_points", "cost", "campaign_type",
