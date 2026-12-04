@@ -1,19 +1,26 @@
 import json
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from app.trackers.binance_wallet import WalletCampaign, ALLOWED_CAMPAIGN_TYPES
+from app.trackers.alpha_tge import TGE
 
 ALIASES = {
     "campaign_id": ("campaignId", "campaign_id", "projectId", "id", "slug"),
     "name": ("campaignName", "projectName", "name", "title"),
     "campaign_type": ("campaignType", "saleType", "type", "category"),
+    "tge_mode": ("tgeType", "allocationType", "saleMode", "subscriptionType", "allocationMode"),
     "token": ("tokenSymbol", "symbol", "assetSymbol", "token"),
     "contract": ("tokenAddress", "contractAddress", "tokenContract", "address"),
     "allocation": ("totalAllocation", "allocation", "offering", "totalTokens"),
     "price": ("tokenPrice", "pricePerToken", "price", "salePrice"),
     "target_raise": ("targetRaise", "targetRaised", "hardCap", "targetAmount"),
+    "raised": ("totalRaised", "raised", "totalSubscribed", "raisedAmount"),
     "user_cap": ("userCap", "maxAllocation", "maxSubscription", "perUserCap"),
     "points": ("requiredPoints", "alphaPoints", "pointsRequirement"),
+    "cost": ("cost", "fee", "subscriptionCost"),
+    "slots": ("totalSlots", "availableSlots", "slots", "quota"),
+    "participants": ("totalParticipants", "participants", "joinedUsers", "totalJoined"),
     "start": ("startTime", "startAt", "startTimestamp", "startDate"),
     "end": ("endTime", "endAt", "endTimestamp", "endDate"),
     "url": ("campaignUrl", "detailUrl", "url", "link"),
@@ -71,9 +78,25 @@ def _status(value: object, start: str | None, end: str | None) -> str:
     return "upcoming"
 
 
+def _decimal(value) -> Decimal | None:
+    try:
+        return Decimal(str(value)) if value not in (None, "") else None
+    except Exception:
+        return None
+
+
+def _integer(value) -> int | None:
+    try:
+        return int(str(value).replace(",", "")) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 class BinanceWalletCampaignParser:
-    def __init__(self, database) -> None:
+    def __init__(self, database, tge_lifecycle=None, market_service=None) -> None:
         self.database = database
+        self.tge_lifecycle = tge_lifecycle
+        self.market_service = market_service
 
     async def process_response(self, response_url: str, page_url: str,
                                payload: object) -> int:
@@ -149,4 +172,31 @@ class BinanceWalletCampaignParser:
                 verified, data,
             )
             saved += 1
+
+            if (
+                campaign_type in {"PRE-TGE", "TGE"}
+                and self.tge_lifecycle is not None
+                and self.market_service is not None
+            ):
+                tge_mode = str(values["tge_mode"] or "").upper().replace("_", " ")
+                if tge_mode not in {"FSFC", "OVERSUBSCRIBED"}:
+                    continue
+                bnb_snapshot = await self.market_service.spot("BNB")
+                tge = TGE(
+                    token=campaign.token or campaign.name,
+                    contract=campaign.contract or "",
+                    offering=_decimal(campaign.allocation),
+                    target_bnb=_decimal(campaign.target_raise),
+                    raised_bnb=_decimal(values["raised"]),
+                    user_cap_bnb=_decimal(campaign.user_cap),
+                    token_price_bnb=_decimal(campaign.price),
+                    bnb_usd=_decimal(bnb_snapshot.price) if bnb_snapshot else None,
+                    participants=_integer(values["participants"]),
+                    slots=_integer(values["slots"]),
+                    start_utc=campaign.start_utc, end_utc=campaign.end_utc,
+                    campaign_type="Oversubscribed" if tge_mode == "OVERSUBSCRIBED" else "FSFC",
+                    required_points=_integer(campaign.points),
+                    cost=_decimal(values["cost"]),
+                )
+                await self.tge_lifecycle.ingest(campaign_id, tge, status)
         return saved
