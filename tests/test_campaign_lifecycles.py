@@ -72,6 +72,14 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
     assert not await lifecycle.ingest("tge-missing-participants", tge, "active")
     assert len(bot.sent) == 3
 
+    tge.participants = 10
+    tge.cost = None
+    tge.bnb_usd = None
+    assert await lifecycle.ingest("tge-missing-optional-market-fields", tge, "upcoming")
+    assert len(bot.sent) == 4
+    assert "cost : \n" in bot.sent[3]["text"]
+    assert "N/A" in bot.sent[3]["text"]
+
 
 @pytest.mark.asyncio
 async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> None:
