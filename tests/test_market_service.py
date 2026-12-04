@@ -180,7 +180,6 @@ async def test_priority_lookup_uses_first_available_exchange_in_exact_order() ->
     assert calls == ["Binance", "OKX", "Bitget"]
 
 
-
 async def test_configured_market_priority_and_alpha_separation() -> None:
     service = MarketService()
     try:
