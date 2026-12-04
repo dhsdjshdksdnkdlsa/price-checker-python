@@ -26,6 +26,17 @@ async def post_init(application: Application) -> None:
     await database.initialize()
     market_service = MarketService(settings.coinmarketcap_api_key)
     application.bot_data["market_service"] = market_service
+
+    airdrop_lifecycle = AlphaAirdropLifecycle(database, application.bot)
+    tge_lifecycle = AlphaTgeLifecycle(database, application.bot)
+    booster_lifecycle = BoosterLifecycle(database, application.bot)
+    await airdrop_lifecycle.initialize()
+    await tge_lifecycle.initialize()
+    await booster_lifecycle.initialize()
+    application.bot_data["alpha_airdrop_lifecycle"] = airdrop_lifecycle
+    application.bot_data["alpha_tge_lifecycle"] = tge_lifecycle
+    application.bot_data["booster_lifecycle"] = booster_lifecycle
+
     manager: TrackerManager = application.bot_data["tracker_manager"]
     manager.register(
         "price-alerts",
@@ -35,7 +46,9 @@ async def post_init(application: Application) -> None:
     )
     manager.register(
         "binance-announcements",
-        BinanceAnnouncementScanner(application.bot, database).run,
+        BinanceAnnouncementScanner(
+            application.bot, database, alpha_lifecycle=airdrop_lifecycle
+        ).run,
     )
     manager.register(
         "okx-announcements",
@@ -51,16 +64,6 @@ async def post_init(application: Application) -> None:
         "pancakeswap-frontend-network",
         PancakeSwapFrontendMonitor(database).run,
     )
-
-    airdrop_lifecycle = AlphaAirdropLifecycle(database, application.bot)
-    tge_lifecycle = AlphaTgeLifecycle(database, application.bot)
-    booster_lifecycle = BoosterLifecycle(database, application.bot)
-    await airdrop_lifecycle.initialize()
-    await tge_lifecycle.initialize()
-    await booster_lifecycle.initialize()
-    application.bot_data["alpha_airdrop_lifecycle"] = airdrop_lifecycle
-    application.bot_data["alpha_tge_lifecycle"] = tge_lifecycle
-    application.bot_data["booster_lifecycle"] = booster_lifecycle
     manager.register("alpha-airdrop-reminders", airdrop_lifecycle.run_reminder_loop)
     await manager.start()
     logger.info("Application startup completed")
