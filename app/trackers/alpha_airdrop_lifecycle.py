@@ -32,7 +32,7 @@ class AlphaAirdropLifecycle:
         await self.deliveries.initialize()
 
     async def ingest(self, campaign_id: str, item: AlphaAirdrop,
-                     status: str = "active") -> bool:
+                     status: str = "active", notify: bool = True) -> bool:
         ready = item.ready_for_announcement()
         old_rows = await self.database.get_active_campaigns(TRACKER)
         previous = next((row for row in old_rows if row.get("campaign_id") == campaign_id), None)
@@ -50,7 +50,7 @@ class AlphaAirdropLifecycle:
         if not ready:
             return False
 
-        if previous is None:
+        if previous is None and notify:
             message = render_detection(item)
             for chat_id in await self.database.get_subscribers():
                 delivery = await self.deliveries.get(TRACKER, campaign_id, chat_id, "detection")
@@ -63,7 +63,7 @@ class AlphaAirdropLifecycle:
                     )
                 except Exception:
                     logger.exception("Alpha airdrop detection send failed for %s", campaign_id)
-        else:
+        elif previous is not None and notify:
             try:
                 old_points = int(previous.get("required_points"))
                 new_points = int(item.required_points)
