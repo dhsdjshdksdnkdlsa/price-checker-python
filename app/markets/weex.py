@@ -1,5 +1,6 @@
 from app.markets.models import MarketSnapshot
 from app.services.http import HttpClient
+from app.markets.pairs import split_pair
 
 
 class WEEXSpotProvider:
@@ -9,7 +10,8 @@ class WEEXSpotProvider:
         self.http = http
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        pair = f"{symbol.upper()}USDT"
+        symbol, quote = split_pair(symbol)
+        pair = f"{symbol}{quote}"
         try:
             payload = await self.http.get_json(
                 f"{self.BASE}/api/v3/market/ticker/24hr", params={"symbol": pair}
@@ -23,6 +25,7 @@ class WEEXSpotProvider:
                 low_24h=float(item["lowPrice"]),
                 change_24h=float(item["priceChangePercent"]) * 100,
                 source="WEEX",
+                quote_asset=quote,
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None
