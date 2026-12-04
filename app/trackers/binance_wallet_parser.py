@@ -129,17 +129,20 @@ def _time(value) -> str | None:
 
 
 def _status(value: object, start: str | None, end: str | None) -> str:
-    text = str(value or "").lower()
-    if any(word in text for word in ("ended", "completed", "closed", "finished")):
-        return "ended"
-    if any(word in text for word in ("live", "active", "started", "ongoing")):
-        return "active"
+    # Prefer verified schedule timestamps to stale frontend status labels.
     now = datetime.now(UTC)
     start_dt = datetime.fromisoformat(start) if start else None
     end_dt = datetime.fromisoformat(end) if end else None
     if end_dt and now >= end_dt:
         return "ended"
     if start_dt and now >= start_dt:
+        return "active"
+    if start_dt:
+        return "upcoming"
+    text = str(value or "").lower()
+    if any(word in text for word in ("ended", "completed", "closed", "finished")):
+        return "ended"
+    if any(word in text for word in ("live", "active", "started", "ongoing")):
         return "active"
     return "upcoming"
 
