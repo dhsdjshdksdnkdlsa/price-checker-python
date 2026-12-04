@@ -1,5 +1,6 @@
 """Binance Alpha airdrop lifecycle validation and formatting."""
 from dataclasses import dataclass
+from app.services.formatting import utc_time
 
 
 REQUIRED_FIELDS = (
@@ -31,7 +32,7 @@ def _campaign_details(item: AlphaAirdrop) -> str:
         f"🪙 Token: {item.token}\n🌐 Network: {item.network}\n"
         f"🎯 Required Alpha Points: {item.required_points}\n💰 Cost: {item.cost}\n"
         f"📋 Type: {item.campaign_type}\n🎟 Total Slots: {item.total_slots}\n"
-        f"⏰ Airdrop Start: {item.start_utc}"
+        f"⏰ Airdrop Start: {utc_time(item.start_utc)}"
     )
 
 
