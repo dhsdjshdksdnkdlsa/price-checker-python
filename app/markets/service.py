@@ -95,8 +95,16 @@ class MarketService:
         return None
 
     async def _global_lookup(self, symbol: str) -> MarketSnapshot | None:
+        from app.markets.pairs import split_pair
+
+        base, quote = split_pair(symbol)
+        if quote != "USDT":
+            return None
         providers = (self.coingecko, self.coinmarketcap, self.coinpaprika)
-        return await self._parallel_priority(providers, symbol, timeout_seconds=1.0)
+        snapshot = await self._parallel_priority(providers, base, timeout_seconds=1.0)
+        if snapshot is not None:
+            snapshot.quote_asset = quote
+        return snapshot
 
     async def _priority_lookup(self, providers, symbol: str) -> MarketSnapshot | None:
         # Strictly query exchanges one at a time in the configured order.
