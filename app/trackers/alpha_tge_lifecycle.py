@@ -1,4 +1,6 @@
 import logging
+import re
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from app.storage.campaigns import CampaignStore
@@ -52,9 +54,31 @@ def _verified(tge: TGE) -> bool:
     )
     if any(value is None or value == "" for value in required):
         return False
-    if tge.campaign_type and tge.campaign_type.upper() == "FSFC" and tge.slots is None:
+    if not re.fullmatch(r"0x[a-fA-F0-9]{40}", tge.contract):
         return False
-    if tge.campaign_type and "OVER" in tge.campaign_type.upper():
+    if tge.campaign_type.upper() not in {"FSFC", "OVERSUBSCRIBED"}:
+        return False
+    if any(value <= 0 for value in (
+        tge.offering, tge.target_bnb, tge.user_cap_bnb,
+        tge.token_price_bnb, tge.bnb_usd,
+    )):
+        return False
+    if tge.required_points < 0 or tge.cost < 0:
+        return False
+    try:
+        start = datetime.fromisoformat(tge.start_utc.replace("Z", "+00:00"))
+        end = datetime.fromisoformat(tge.end_utc.replace("Z", "+00:00"))
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        if end <= start:
+            return False
+    except (TypeError, ValueError):
+        return False
+    if tge.campaign_type.upper() == "FSFC" and (tge.slots is None or tge.slots <= 0):
+        return False
+    if tge.campaign_type.upper() == "OVERSUBSCRIBED":
         if tge.raised_bnb is None or tge.oversub_multiple is None or tge.oversub_multiple <= 1:
             return False
     return True
