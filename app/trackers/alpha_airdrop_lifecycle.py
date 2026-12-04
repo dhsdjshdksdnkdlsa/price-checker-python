@@ -88,12 +88,14 @@ class AlphaAirdropLifecycle:
             if contract_message is not None:
                 event_name = f"contract:{item.contract.lower()}"
                 markup = InlineKeyboardMarkup(
-                    [[
-                        InlineKeyboardButton(
-                            text="📋 Copy Contract",
-                            copy_text=CopyTextButton(text=item.contract),
-                        )
-                    ]]
+                    [
+                        [
+                            InlineKeyboardButton(
+                                text="📋 Copy Contract",
+                                copy_text=CopyTextButton(text=item.contract),
+                            )
+                        ]
+                    ]
                 )
                 for chat_id in await self.database.get_subscribers():
                     if await self.deliveries.get(TRACKER, campaign_id, chat_id, event_name):

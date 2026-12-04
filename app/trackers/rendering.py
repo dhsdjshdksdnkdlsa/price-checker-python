@@ -324,9 +324,7 @@ def render_booster_campaign_notification(campaign: BoosterCampaign) -> str:
 
         denominator = group.winner_count if group.random_winners else group.slots
         total_allocated = (
-            per_winner * denominator
-            if per_winner is not None and denominator is not None
-            else None
+            per_winner * denominator if per_winner is not None and denominator is not None else None
         )
         lines += ["", heading, "", count_line, reward_text]
         if total_allocated is not None:
