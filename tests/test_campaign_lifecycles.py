@@ -149,7 +149,7 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     tge.raised_bnb = Decimal("13250.021")
     oversubscribed = render_tge_started(tge)
     assert "⚡️ Type: Oversubscribed" in oversubscribed
-    assert "Oversub: 1.70x" in oversubscribed
+    assert "Oversub: 1.7x" in oversubscribed
     assert "Slots:" not in oversubscribed
 
     ended = render_tge_ended(tge)
