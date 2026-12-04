@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from datetime import UTC, datetime
@@ -169,3 +170,76 @@ class AlphaTgeLifecycle:
                 except Exception:
                     logger.exception("TGE %s notification failed for %s", event_name, campaign_id)
         return True
+
+    async def refresh_onchain_progress(self) -> None:
+        tge_address = "0x46c84f9493acb866a8465b0eb16ae2da1e404922"
+        records = await self.campaigns.list_verified(TRACKER, ("active",))
+        async with await self.database.connect() as db:
+            cursor = await db.execute(
+                """SELECT payload FROM chain_events
+                   WHERE watched_address=? AND event_type='native_tx'""",
+                (tge_address,),
+            )
+            event_rows = await cursor.fetchall()
+
+        transactions = []
+        for event in event_rows:
+            try:
+                transactions.append(json.loads(event["payload"]))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+
+        for record in records:
+            tge = _from_payload(record["payload"])
+            try:
+                start = datetime.fromisoformat(tge.start_utc.replace("Z", "+00:00"))
+                end = datetime.fromisoformat(tge.end_utc.replace("Z", "+00:00"))
+                start_ts, end_ts = int(start.timestamp()), int(end.timestamp())
+            except (AttributeError, TypeError, ValueError):
+                continue
+
+            raised_onchain = Decimal("0")
+            participants: set[str] = set()
+            for transaction in transactions:
+                if str(transaction.get("to", "")).lower() != tge_address:
+                    continue
+                if str(transaction.get("isError", "0")) != "0":
+                    continue
+                if str(transaction.get("txreceipt_status", "1")) == "0":
+                    continue
+                try:
+                    timestamp = int(transaction.get("timeStamp", "0"))
+                    value_wei = Decimal(str(transaction.get("value", "0")))
+                except (TypeError, ValueError, ArithmeticError):
+                    continue
+                if not start_ts <= timestamp <= end_ts or value_wei <= 0:
+                    continue
+                raised_onchain += value_wei / Decimal(10**18)
+                sender = str(transaction.get("from", "")).lower()
+                if sender:
+                    participants.add(sender)
+
+            existing_raised = tge.raised_bnb or Decimal("0")
+            existing_participants = tge.participants or 0
+            merged_raised = max(existing_raised, raised_onchain)
+            merged_participants = max(existing_participants, len(participants))
+            if (
+                merged_raised == existing_raised
+                and merged_participants == existing_participants
+            ):
+                continue
+            tge.raised_bnb = merged_raised
+            tge.participants = merged_participants
+            await self.ingest(
+                record["campaign_id"], tge, "active", notify=False
+            )
+
+    async def run_onchain_progress_loop(self, interval_seconds: int = 15) -> None:
+        while True:
+            try:
+                await self.refresh_onchain_progress()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Alpha TGE on-chain progress scan failed")
+            await asyncio.sleep(max(5, interval_seconds))
