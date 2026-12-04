@@ -79,6 +79,19 @@ CREATE TABLE IF NOT EXISTS source_responses (
 );
 CREATE INDEX IF NOT EXISTS idx_source_responses_source
 ON source_responses(source, captured_at);
+CREATE TABLE IF NOT EXISTS announcement_archive (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    exchange TEXT NOT NULL,
+    article_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    published_at TEXT NOT NULL,
+    campaign INTEGER NOT NULL DEFAULT 0,
+    archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(exchange, article_key)
+);
+CREATE INDEX IF NOT EXISTS idx_announcement_archive_lookup
+ON announcement_archive(exchange, published_at DESC);
 """
 
 
@@ -196,6 +209,44 @@ class Database:
             )
             await db.commit()
             return cursor.rowcount > 0
+
+    async def save_announcement(
+        self, exchange: str, article_key: str, title: str, url: str,
+        published_at: str, campaign: bool = False
+    ) -> None:
+        async with await self.connect() as db:
+            await db.execute(
+                """INSERT INTO announcement_archive
+                   (exchange,article_key,title,url,published_at,campaign)
+                   VALUES(?,?,?,?,?,?)
+                   ON CONFLICT(exchange,article_key) DO UPDATE SET
+                   title=excluded.title,url=excluded.url,
+                   published_at=excluded.published_at,campaign=excluded.campaign""",
+                (exchange.lower(), article_key, title, url, published_at, int(campaign)),
+            )
+            await db.execute(
+                "DELETE FROM announcement_archive WHERE archived_at < datetime('now','-363 days')"
+            )
+            await db.commit()
+
+    async def search_announcements(
+        self, exchange: str, *, published_date: str | None = None,
+        topic: str | None = None, limit: int = 10
+    ) -> list[dict]:
+        query = "SELECT title,url,published_at,campaign FROM announcement_archive WHERE exchange=?"
+        params: list = [exchange.lower()]
+        if published_date:
+            query += " AND substr(published_at,1,10)=?"
+            params.append(published_date)
+        if topic:
+            query += " AND lower(title) LIKE ?"
+            params.append(f"%{topic.lower()}%")
+        query += " ORDER BY published_at DESC,id DESC LIMIT ?"
+        params.append(limit if not topic else 1)
+        async with await self.connect() as db:
+            cursor = await db.execute(query, params)
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
 
     async def get_active_campaigns(self, tracker: str) -> list[dict]:
         async with await self.connect() as db:
