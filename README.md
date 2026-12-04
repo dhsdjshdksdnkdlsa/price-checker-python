@@ -25,7 +25,7 @@ This is not yet a production-ready release. The following work still needs imple
 - Complete exchange coverage for every configured spot and futures priority.
 - Verify current Binance Alpha token-list response fields and exchange behavior against live responses.
 - Verify announcement API parsing and delivery in real Telegram groups/channels.
-- Add the campaign-specific data-source adapters and correlation logic for Alpha airdrops, Alpha TGE, Booster, and Binance Wallet/PancakeSwap campaigns.
+- Parse and correlate captured PancakeSwap frontend responses with Binance Wallet campaign lifecycle data; the monitor currently records the actual frontend XHR/fetch JSON responses but does not yet convert them into verified campaign records.\n- Add the remaining campaign-specific source adapters and correlation logic for Alpha airdrops, Alpha TGE, and Booster.
 - Decode and reconcile BSC events with official campaign records; raw transfers are never treated as campaign proof.
 - Test live lifecycle transitions, reminder editing, claim progress, and recovery after restarts.
 - Complete Codespaces integration tests using the user's Telegram token and provider credentials.
@@ -57,7 +57,7 @@ On Linux/macOS/Codespaces:
     pip install -r requirements.txt
     cp .env.example .env
 
-Set the required values in .env:
+Install the browser used for PancakeSwap frontend network monitoring:\n\n    playwright install chromium\n\nOn a fresh Linux host, install Playwright's required system libraries as well.\n\nSet the required values in .env:
 - TELEGRAM_BOT_TOKEN
 - TELEGRAM_ADMIN_IDS (comma-separated Telegram numeric IDs)
 - BSC_RPC_URL
