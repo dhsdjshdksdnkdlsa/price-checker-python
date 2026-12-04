@@ -31,3 +31,15 @@ class CoinGeckoProvider:
             change_1h=item.get("price_change_percentage_1h_in_currency"),
             source="CoinGecko",
         )
+
+
+    async def price_by_contract(self, contract: str, platform: str = "binance-smart-chain") -> float | None:
+        payload = await self.http.get_json(
+            f"{self.BASE}/coins/{platform}/contract/{contract.lower()}",
+            params={"localization": "false", "tickers": "false", "market_data": "true",
+                    "community_data": "false", "developer_data": "false"},
+        )
+        market = payload.get("market_data", {}) if isinstance(payload, dict) else {}
+        current = market.get("current_price", {})
+        value = current.get("usd") if isinstance(current, dict) else None
+        return float(value) if value is not None else None
