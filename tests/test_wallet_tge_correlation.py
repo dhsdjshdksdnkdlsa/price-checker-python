@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.storage.database import Database
+from app.storage.campaigns import CampaignStore
 from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
 
 
@@ -61,8 +62,8 @@ async def test_pre_access_tge_is_stored_separately_and_correlated(tmp_path) -> N
         notify=False,
     )
     assert count == 1
-    wallet_rows = await database.get_active_campaigns("binance_wallet")
-    assert wallet_rows[0]["campaign_type"] == "PRE-ACCESS"
+    wallet_record = await CampaignStore(database).get("binance_wallet", "wallet-tge-1")
+    assert wallet_record["payload"]["campaign_type"] == "PRE-ACCESS"
     assert len(lifecycle.items) == 1
     campaign_id, tge, status, notify = lifecycle.items[0]
     assert campaign_id == "wallet-tge-1"
