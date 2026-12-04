@@ -13,7 +13,7 @@ Independent Python 3.12 Telegram bot. This repository is separate from the exist
 - Alpha TGE lifecycle, automatic allocation/refund/oversubscription calculations and /TGE live display. PancakeSwap Pre-Access frontend responses are parsed when the required campaign fields are present.
 - Binance Booster article extraction, dynamic task/reward groups, fixed and random-winner calculations, /booster active display and incoming-token early signals for the dedicated Booster deposit address.
 - Read-only Playwright monitoring of the official PancakeSwap Pre-Access portal at pi.pancakeswap.finance. It captures real frontend XHR/fetch JSON responses, stores them in SQLite and extracts Binance Wallet-associated campaign candidates separately from Alpha TGE records.
-- BSC address history monitoring for the configured Alpha airdrop, Alpha TGE/Binance Wallet and Booster addresses.
+- BSC address history monitoring for the configured Alpha airdrop, Alpha TGE/Binance Wallet and Booster addresses. An optional new-block WebSocket wakeup accelerates scans; BscScan polling remains the fallback.
 - SQLite persistence, restart-safe scanner cursors, per-chat notification deduplication, independent supervised tracker tasks and GitHub Actions tests.
 
 ## Setup
@@ -55,8 +55,8 @@ Calculator expressions can be sent as ordinary messages. There is no /calc, /las
 ## Configuration
 
 - TELEGRAM_BOT_TOKEN is required.
-- ADMIN_IDS controls admin-only welcome configuration.
-- BSC_RPC_URL and BSCSCAN_API_KEY enable BSC history and deposit monitoring.
+- TELEGRAM_ADMIN_IDS controls admin-only welcome configuration.
+- BSC_RPC_URL and BSCSCAN_API_KEY enable BSC history and deposit monitoring. BSC_WSS_URL is optional and enables new-block WebSocket wakeups.
 - COINMARKETCAP_API_KEY is optional; CoinGecko and CoinPaprika are fallback global data sources.
 - DATABASE_PATH controls the SQLite database file.
 - Playwright Chromium is required for live PancakeSwap frontend request capture.
