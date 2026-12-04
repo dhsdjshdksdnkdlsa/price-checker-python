@@ -43,7 +43,11 @@ class BinanceAlphaProvider:
         token_id = (await self._load_tokens()).get(symbol.upper())
         if token_id is None:
             return None
-        pair = f"ALPHA_{token_id}USDT"
+        # Binance token-list alphaId is commonly already prefixed, e.g. ALPHA_175.
+        # Do not construct the invalid ALPHA_ALPHA_175USDT pair.
+        token_id = str(token_id)
+        alpha_symbol = token_id if token_id.startswith("ALPHA_") else f"ALPHA_{token_id}"
+        pair = f"{alpha_symbol}USDT"
         ticker_payload = await self.http.get_json(
             f"{self.BASE}{self.TICKER}", params={"symbol": pair}
         )
