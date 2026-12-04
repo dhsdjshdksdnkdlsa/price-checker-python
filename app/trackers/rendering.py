@@ -224,8 +224,10 @@ def render_booster_live_notification(campaign: BoosterCampaign) -> str:
         "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🌟 𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘", 1
     )
     end_line = f"⏳ End Time: {html.escape(utc_time(campaign.ends_utc, detailed=True))}"
+    time_left = f"⌛️ Time Left: {countdown(campaign.ends_utc)}"
     replacement = (
-        f"⏰ Starts: {html.escape(utc_time(campaign.starts_utc, detailed=True))}\n"
+        f"{time_left}\\n\\n"
+        f"⏰ Starts: {html.escape(utc_time(campaign.starts_utc, detailed=True))}\\n"
         f"⏳ Ends: {html.escape(utc_time(campaign.ends_utc, detailed=True))}"
     )
-    return rendered.replace(end_line, replacement, 1)
+    return rendered.replace(f"{end_line}\\n{time_left}", replacement, 1)
