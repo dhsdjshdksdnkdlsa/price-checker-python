@@ -1,6 +1,6 @@
 from app.markets.models import MarketSnapshot
-from app.services.http import HttpClient
 from app.markets.pairs import split_pair
+from app.services.http import HttpClient
 
 
 class MEXCSpotProvider:
