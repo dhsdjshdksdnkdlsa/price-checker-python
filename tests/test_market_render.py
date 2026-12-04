@@ -34,3 +34,16 @@ def test_rank_is_hidden_for_alpha_and_prep_outputs() -> None:
     assert "BTC / USDT" in message
     assert "Rank" not in message
     assert "Global rank" not in message
+
+
+
+def test_market_message_displays_requested_quote_asset() -> None:
+    snapshot = MarketSnapshot(
+        symbol="BTC",
+        price=95000,
+        quote_asset="USDC",
+        source="Binance",
+    )
+    message = render_market(snapshot)
+    assert "BTC / USDC" in message
+    assert "USDC" in message
