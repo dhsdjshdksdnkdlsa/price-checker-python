@@ -1,5 +1,7 @@
 """Binance Alpha airdrop lifecycle validation and formatting."""
 
+import html
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -98,4 +100,14 @@ def render_active(item: AlphaAirdrop) -> str:
         f"🪙 Token: {item.token or 'N/A'}\n📄 Contract: {item.contract or 'N/A'}\n"
         f"🎯 Points Requirements: {item.required_points or 'N/A'}\n"
         f"💰 Cost: {item.cost or 'N/A'}\n📊 Claimed: {claimed}%"
+    )
+
+
+def render_token_detected(item: AlphaAirdrop) -> str | None:
+    if not item.contract or not re.fullmatch(r"0x[a-fA-F0-9]{40}", item.contract):
+        return None
+    return (
+        "🔍 ALPHA TOKEN DETECTED\\n\\n━━━━━━━━━━━━━━━━━━━━\\n\\n"
+        f"🪙 Token: {html.escape(item.token or 'N/A')}\\n"
+        f"📄 Contract: <code>{html.escape(item.contract)}</code>"
     )
