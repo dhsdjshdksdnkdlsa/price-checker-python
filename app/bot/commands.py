@@ -1,12 +1,18 @@
 import ast
 import operator
 import re
+from decimal import Decimal
 from telegram import Update
 from telegram.constants import ChatType
 from telegram.ext import Application, ChatMemberHandler, CommandHandler, ContextTypes, MessageHandler, filters
+
 from app.markets.service import MarketService
 from app.markets.render import render_market
 from app.alerts.service import AlertService
+from app.trackers.alpha_airdrop import AlphaAirdrop, render_active
+from app.trackers.alpha_tge import TGE
+from app.trackers.booster import BoosterCampaign, RewardGroup
+from app.trackers.rendering import render_tge_live, render_booster_campaign
 
 _SAFE_OPERATORS = {
     ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -48,6 +54,10 @@ def _market_service(context: ContextTypes.DEFAULT_TYPE) -> MarketService:
     return service
 
 
+def _decimal(value):
+    return Decimal(str(value)) if value not in (None, "") else None
+
+
 async def bot_membership_changed(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     change = update.my_chat_member
     if change is None:
@@ -83,7 +93,7 @@ async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
-        "🛠 Core bot is running. Some exchange and campaign data integrations are not enabled yet."
+        "🛠 Price Checker is running. Use /coin, /alpha, /prep or /alert."
     )
 
 
@@ -158,6 +168,69 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     )
 
 
+async def airdrop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    rows = await context.application.bot_data["database"].get_active_campaigns("alpha_airdrop")
+    if not rows:
+        await update.effective_message.reply_text("❌ No Active Alpha Airdrop")
+        return
+    for row in rows:
+        item = AlphaAirdrop(
+            token=row.get("token"), network=row.get("network"),
+            required_points=row.get("required_points"), cost=row.get("cost"),
+            campaign_type=row.get("campaign_type"), total_slots=row.get("total_slots"),
+            start_utc=row.get("start_utc"), contract=row.get("contract"),
+            claimed_percent=row.get("claimed_percent"),
+        )
+        await update.effective_message.reply_text(render_active(item))
+
+
+async def tge_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    rows = await context.application.bot_data["database"].get_active_campaigns("alpha_tge")
+    if not rows:
+        await update.effective_message.reply_text("❌ No TGE Live")
+        return
+    for row in rows:
+        tge = TGE(
+            token=row["token"], contract=row["contract"],
+            offering=_decimal(row.get("offering")),
+            target_bnb=_decimal(row.get("target_bnb")),
+            raised_bnb=_decimal(row.get("raised_bnb")),
+            user_cap_bnb=_decimal(row.get("user_cap_bnb")),
+            token_price_bnb=_decimal(row.get("token_price_bnb")),
+            bnb_usd=_decimal(row.get("bnb_usd")),
+            participants=row.get("participants"), start_utc=row.get("start_utc"),
+            end_utc=row.get("end_utc"), campaign_type=row.get("campaign_type"),
+            required_points=row.get("required_points"), cost=_decimal(row.get("cost")),
+        )
+        await update.effective_message.reply_text(render_tge_live(tge))
+
+
+async def booster_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    rows = await context.application.bot_data["database"].get_active_campaigns("booster")
+    if not rows:
+        await update.effective_message.reply_text("❌ No Booster Live")
+        return
+    for row in rows:
+        groups = [
+            RewardGroup(
+                task_names=group.get("task_names", []),
+                reward_pool=_decimal(group.get("reward_pool")),
+                slots=group.get("slots"), reward_currency=group.get("reward_currency", "USDC"),
+                winner_count=group.get("winner_count"),
+                random_winners=bool(group.get("random_winners", False)),
+            )
+            for group in row.get("reward_groups", [])
+        ]
+        campaign = BoosterCampaign(
+            name=row.get("name", "N/A"), reward_pool=row.get("reward_pool_display"),
+            alpha_points=row.get("alpha_points"), cost=row.get("cost"),
+            tasks=row.get("tasks", []), reward_groups=groups,
+            starts_utc=row.get("starts_utc"), ends_utc=row.get("ends_utc"),
+            url=row.get("url"), live_verified=True,
+        )
+        await update.effective_message.reply_text(render_booster_campaign(campaign))
+
+
 async def setwelcome_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     settings = context.application.bot_data["settings"]
     user = update.effective_user
@@ -193,13 +266,6 @@ async def calculator_message(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
 
 
-async def tracker_not_ready(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.effective_message.reply_text(
-        "⚠️ This tracker is not enabled yet. It will only report campaigns after its "
-        "official/on-chain data sources are connected and verified."
-    )
-
-
 def register_handlers(application: Application) -> None:
     application.add_handler(ChatMemberHandler(
         bot_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER
@@ -211,7 +277,8 @@ def register_handlers(application: Application) -> None:
     application.add_handler(CommandHandler("alpha", alpha_command))
     application.add_handler(CommandHandler("prep", prep_command))
     application.add_handler(CommandHandler("alert", alert_command))
+    application.add_handler(CommandHandler("airdrop", airdrop_command))
+    application.add_handler(CommandHandler("TGE", tge_command))
+    application.add_handler(CommandHandler("booster", booster_command))
     application.add_handler(CommandHandler("setwelcome", setwelcome_command))
-    for command in ("airdrop", "TGE", "booster"):
-        application.add_handler(CommandHandler(command, tracker_not_ready))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, calculator_message))
