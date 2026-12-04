@@ -12,14 +12,14 @@ class HttpClient:
         )
         self.max_attempts = max(1, max_attempts)
 
-    async def get_json(self, url: str, *, params: dict | None = None,
-                       headers: dict | None = None) -> Any:
+    async def _get(self, url: str, params: dict | None = None,
+                   headers: dict | None = None) -> httpx.Response:
         last_error: Exception | None = None
         for attempt in range(self.max_attempts):
             try:
                 response = await self._client.get(url, params=params, headers=headers)
                 response.raise_for_status()
-                return response.json()
+                return response
             except httpx.HTTPStatusError as exc:
                 last_error = exc
                 status = exc.response.status_code
@@ -38,6 +38,16 @@ class HttpClient:
         if last_error is not None:
             raise last_error
         raise RuntimeError("HTTP request failed without an exception")
+
+    async def get_json(self, url: str, *, params: dict | None = None,
+                       headers: dict | None = None) -> Any:
+        response = await self._get(url, params=params, headers=headers)
+        return response.json()
+
+    async def get_text(self, url: str, *, params: dict | None = None,
+                       headers: dict | None = None) -> str:
+        response = await self._get(url, params=params, headers=headers)
+        return response.text
 
     async def close(self) -> None:
         await self._client.aclose()
