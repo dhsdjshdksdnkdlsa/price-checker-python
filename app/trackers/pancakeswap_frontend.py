@@ -4,8 +4,8 @@ import json
 import logging
 from urllib.parse import urlparse
 
-from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
 from app.trackers.alpha_tge_source import AlphaTgeCampaignParser
+from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
 
 logger = logging.getLogger(__name__)
 START_URL = "https://pancakeswap.finance/swap?chain=bsc"
