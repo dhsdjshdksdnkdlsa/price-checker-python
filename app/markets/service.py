@@ -2,6 +2,10 @@ import logging
 from app.markets.models import MarketSnapshot
 from app.markets.coingecko import CoinGeckoProvider
 from app.markets.binance import BinanceSpotProvider
+from app.markets.okx import OKXSpotProvider
+from app.markets.bybit import BybitSpotProvider
+from app.markets.gateio import GateIOSpotProvider
+from app.markets.kucoin import KuCoinSpotProvider
 from app.services.http import HttpClient
 
 logger = logging.getLogger(__name__)
@@ -11,15 +15,29 @@ class MarketService:
     def __init__(self) -> None:
         self.http = HttpClient()
         self.coingecko = CoinGeckoProvider(self.http)
-        self.binance = BinanceSpotProvider(self.http)
+        self.providers = [
+            BinanceSpotProvider(self.http),
+            OKXSpotProvider(self.http),
+            BybitSpotProvider(self.http),
+            GateIOSpotProvider(self.http),
+            KuCoinSpotProvider(self.http),
+        ]
 
     async def spot(self, symbol: str) -> MarketSnapshot | None:
-        # Configured initial priority: Binance spot, then CoinGecko fallback.
-        snapshot = await self.binance.lookup(symbol)
+        snapshot = None
+        for provider in self.providers:
+            try:
+                snapshot = await provider.lookup(symbol)
+            except Exception:
+                logger.exception("Spot provider failed for %s", symbol)
+            if snapshot is not None:
+                break
         if snapshot is None:
-            snapshot = await self.coingecko.lookup(symbol)
-        if snapshot is None:
-            return None
+            try:
+                snapshot = await self.coingecko.lookup(symbol)
+            except Exception:
+                logger.exception("CoinGecko fallback failed for %s", symbol)
+                return None
         try:
             global_data = await self.coingecko.lookup(symbol)
             if global_data is not None:
@@ -29,11 +47,11 @@ class MarketService:
         return snapshot
 
     async def alpha(self, symbol: str) -> MarketSnapshot | None:
-        # Official Binance Alpha-specific adapter is not yet implemented.
+        # Binance Alpha-specific adapter is kept separate from general spot markets.
         return None
 
     async def futures(self, symbol: str) -> MarketSnapshot | None:
-        # Never report spot values as perpetual futures values.
+        # Spot providers are never used as a substitute for perpetual futures.
         return None
 
     async def close(self) -> None:
