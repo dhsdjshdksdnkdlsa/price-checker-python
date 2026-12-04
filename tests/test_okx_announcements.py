@@ -2,9 +2,10 @@ from app.trackers.okx_announcements import OKXAnnouncementScanner
 
 
 class FakeHttp:
-    async def get_json(self, url, *, params=None):
+    async def get_json(self, url, *, params=None, headers=None):
         assert url.endswith("/api/v5/support/announcements")
         assert params == {"page": "1"}
+        assert headers == {"Accept-Language": "en-US"}
         return {
             "code": "0",
             "data": [{
