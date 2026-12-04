@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class GateIOFuturesProvider:
@@ -16,11 +16,14 @@ class GateIOFuturesProvider:
             )
             item = rows[0]
             return MarketSnapshot(
-                symbol=symbol.upper(), price=float(item["last"]),
+                symbol=symbol.upper(),
+                price=float(item["last"]),
                 volume_24h=float(item["volume_24h_quote"]),
-                high_24h=float(item["high_24h"]), low_24h=float(item["low_24h"]),
+                high_24h=float(item["high_24h"]),
+                low_24h=float(item["low_24h"]),
                 change_24h=float(item["change_percentage"]),
-                source="Gate.io USDT Perpetual", market_type="perpetual",
+                source="Gate.io USDT Perpetual",
+                market_type="perpetual",
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None

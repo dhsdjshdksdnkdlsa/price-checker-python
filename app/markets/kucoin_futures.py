@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class KuCoinFuturesProvider:
@@ -17,11 +17,14 @@ class KuCoinFuturesProvider:
             )
             item = payload.get("data", {})
             return MarketSnapshot(
-                symbol=symbol.upper(), price=float(item["price"]),
+                symbol=symbol.upper(),
+                price=float(item["price"]),
                 volume_24h=float(item["volValue"]),
-                high_24h=float(item["high"]), low_24h=float(item["low"]),
-                change_24h=float(item["priceChgPct"])*100,
-                source="KuCoin Perpetual", market_type="perpetual",
+                high_24h=float(item["high"]),
+                low_24h=float(item["low"]),
+                change_24h=float(item["priceChgPct"]) * 100,
+                source="KuCoin Perpetual",
+                market_type="perpetual",
             )
         except (KeyError, TypeError, ValueError):
             return None

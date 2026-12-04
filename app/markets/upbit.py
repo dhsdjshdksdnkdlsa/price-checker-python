@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class UpbitSpotProvider:
@@ -11,15 +11,15 @@ class UpbitSpotProvider:
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
         market = f"USDT-{symbol.upper()}"
         try:
-            payload = await self.http.get_json(
-                f"{self.BASE}/ticker", params={"markets": market}
-            )
+            payload = await self.http.get_json(f"{self.BASE}/ticker", params={"markets": market})
             item = payload[0]
             return MarketSnapshot(
-                symbol=symbol.upper(), price=float(item["trade_price"]),
+                symbol=symbol.upper(),
+                price=float(item["trade_price"]),
                 volume_24h=float(item["acc_trade_price_24h"]),
-                high_24h=float(item["high_price"]), low_24h=float(item["low_price"]),
-                change_24h=float(item["signed_change_rate"])*100,
+                high_24h=float(item["high_price"]),
+                low_24h=float(item["low_price"]),
+                change_24h=float(item["signed_change_rate"]) * 100,
                 source="Upbit",
             )
         except (KeyError, IndexError, TypeError, ValueError):

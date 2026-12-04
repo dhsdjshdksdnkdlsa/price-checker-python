@@ -10,9 +10,7 @@ class FakeProvider:
         self.price = price
 
     async def lookup(self, symbol):
-        return MarketSnapshot(
-            symbol=symbol, price=self.price, source=self.source
-        )
+        return MarketSnapshot(symbol=symbol, price=self.price, source=self.source)
 
 
 class FailingProvider:
@@ -38,8 +36,14 @@ async def test_spot_all_keeps_exchange_failures_independent() -> None:
     try:
         snapshots = await service.spot_all("ABC")
         assert [item.source for item in snapshots] == [
-            "Binance", "Bitget", "Bybit", "MEXC", "Gate.io",
-            "KuCoin", "Kraken", "BingX",
+            "Binance",
+            "Bitget",
+            "Bybit",
+            "MEXC",
+            "Gate.io",
+            "KuCoin",
+            "Kraken",
+            "BingX",
         ]
     finally:
         await service.close()

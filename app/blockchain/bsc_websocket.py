@@ -17,15 +17,22 @@ class BscWebSocketWakeup:
         while True:
             try:
                 async with connect(
-                    self.url, ping_interval=20, ping_timeout=20, close_timeout=5,
+                    self.url,
+                    ping_interval=20,
+                    ping_timeout=20,
+                    close_timeout=5,
                     max_size=2**20,
                 ) as websocket:
-                    await websocket.send(json.dumps({
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "method": "eth_subscribe",
-                        "params": ["newHeads"],
-                    }))
+                    await websocket.send(
+                        json.dumps(
+                            {
+                                "jsonrpc": "2.0",
+                                "id": 1,
+                                "method": "eth_subscribe",
+                                "params": ["newHeads"],
+                            }
+                        )
+                    )
                     response = json.loads(await websocket.recv())
                     if response.get("error") or not response.get("result"):
                         raise RuntimeError(f"BSC WebSocket subscription failed: {response}")

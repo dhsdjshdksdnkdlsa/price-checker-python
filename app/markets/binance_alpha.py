@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class BinanceAlphaProvider:
@@ -61,16 +61,16 @@ class BinanceAlphaProvider:
         previous = candles[-2] if len(candles) > 1 else latest
         price = float(ticker["lastPrice"])
         previous_close = float(previous[4])
-        change_1h = (
-            (price - previous_close) / previous_close * 100
-            if previous_close else None
-        )
+        change_1h = (price - previous_close) / previous_close * 100 if previous_close else None
         volume_1h = float(latest[7]) if len(latest) > 7 else None
         return MarketSnapshot(
-            symbol=symbol.upper(), price=price,
+            symbol=symbol.upper(),
+            price=price,
             volume_24h=float(ticker.get("quoteVolume", 0) or 0),
-            volume_1h=volume_1h, high_24h=float(ticker["highPrice"]),
+            volume_1h=volume_1h,
+            high_24h=float(ticker["highPrice"]),
             low_24h=float(ticker["lowPrice"]),
             change_24h=float(ticker["priceChangePercent"]),
-            change_1h=change_1h, source="Binance Alpha",
+            change_1h=change_1h,
+            source="Binance Alpha",
         )

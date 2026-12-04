@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class GateIOSpotProvider:
@@ -22,11 +22,14 @@ class GateIOSpotProvider:
             candle = candles[0]
             price, open_price = float(item["last"]), float(candle[5])
             return MarketSnapshot(
-                symbol=symbol.upper(), price=price, volume_24h=float(item["quote_volume"]),
+                symbol=symbol.upper(),
+                price=price,
+                volume_24h=float(item["quote_volume"]),
                 volume_1h=float(candle[quote_volume_index()]),
-                high_24h=float(item["high_24h"]), low_24h=float(item["low_24h"]),
+                high_24h=float(item["high_24h"]),
+                low_24h=float(item["low_24h"]),
                 change_24h=float(item["change_percentage"]),
-                change_1h=((price-open_price)/open_price*100) if open_price else None,
+                change_1h=((price - open_price) / open_price * 100) if open_price else None,
                 source="Gate.io",
             )
         except (KeyError, IndexError, TypeError, ValueError):

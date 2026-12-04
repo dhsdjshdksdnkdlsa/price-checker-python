@@ -1,5 +1,6 @@
 from decimal import Decimal
-from app.services.calculations import reward_per_slot, oversubscription, refund
+
+from app.services.calculations import oversubscription, refund, reward_per_slot
 
 
 def test_reward_per_slot() -> None:

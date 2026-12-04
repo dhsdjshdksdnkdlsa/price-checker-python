@@ -5,8 +5,9 @@ class AlertService:
     def __init__(self, database: Database) -> None:
         self.database = database
 
-    async def create(self, chat_id: int, user_id: int, symbol: str,
-                     target: float, direction: str) -> int:
+    async def create(
+        self, chat_id: int, user_id: int, symbol: str, target: float, direction: str
+    ) -> int:
         if direction not in {"above", "below"}:
             raise ValueError("direction must be above or below")
         async with await self.database.connect() as db:

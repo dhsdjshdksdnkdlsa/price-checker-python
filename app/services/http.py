@@ -12,8 +12,9 @@ class HttpClient:
         )
         self.max_attempts = max(1, max_attempts)
 
-    async def _get(self, url: str, params: dict | None = None,
-                   headers: dict | None = None) -> httpx.Response:
+    async def _get(
+        self, url: str, params: dict | None = None, headers: dict | None = None
+    ) -> httpx.Response:
         last_error: Exception | None = None
         for attempt in range(self.max_attempts):
             try:
@@ -27,25 +28,31 @@ class HttpClient:
                     raise
                 retry_after = exc.response.headers.get("Retry-After")
                 try:
-                    delay = min(8.0, max(0.25, float(retry_after))) if retry_after else 0.5 * (2 ** attempt)
+                    delay = (
+                        min(8.0, max(0.25, float(retry_after)))
+                        if retry_after
+                        else 0.5 * (2**attempt)
+                    )
                 except ValueError:
-                    delay = 0.5 * (2 ** attempt)
+                    delay = 0.5 * (2**attempt)
             except httpx.RequestError as exc:
                 last_error = exc
-                delay = 0.5 * (2 ** attempt)
+                delay = 0.5 * (2**attempt)
             if attempt + 1 < self.max_attempts:
                 await asyncio.sleep(delay)
         if last_error is not None:
             raise last_error
         raise RuntimeError("HTTP request failed without an exception")
 
-    async def get_json(self, url: str, *, params: dict | None = None,
-                       headers: dict | None = None) -> Any:
+    async def get_json(
+        self, url: str, *, params: dict | None = None, headers: dict | None = None
+    ) -> Any:
         response = await self._get(url, params=params, headers=headers)
         return response.json()
 
-    async def get_text(self, url: str, *, params: dict | None = None,
-                       headers: dict | None = None) -> str:
+    async def get_text(
+        self, url: str, *, params: dict | None = None, headers: dict | None = None
+    ) -> str:
         response = await self._get(url, params=params, headers=headers)
         return response.text
 

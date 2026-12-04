@@ -1,8 +1,6 @@
-from types import SimpleNamespace
-
 import pytest
 
-from app.blockchain.address_scanner import BscAddressScanner, WATCHED_ADDRESSES
+from app.blockchain.address_scanner import WATCHED_ADDRESSES, BscAddressScanner
 
 
 class FakeDatabase:
@@ -26,9 +24,7 @@ class FakeMarket:
 @pytest.mark.asyncio
 async def test_booster_deposit_signal_uses_contract_price_and_validates_recipient() -> None:
     bot = FakeBot()
-    scanner = BscAddressScanner(
-        FakeDatabase(), "", "", bot=bot, market_service=FakeMarket()
-    )
+    scanner = BscAddressScanner(FakeDatabase(), "", "", bot=bot, market_service=FakeMarket())
     row = {
         "to": WATCHED_ADDRESSES["booster"],
         "contractAddress": "0x" + "a" * 40,

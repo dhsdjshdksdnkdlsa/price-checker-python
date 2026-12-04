@@ -1,15 +1,16 @@
-import html
 import asyncio
+import html
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.services.http import HttpClient
 from app.trackers.announcements import Announcement, announcement_heading
 from app.trackers.binance_alpha_airdrop_source import (
-    parse_alpha_airdrop_article, campaign_status,
+    campaign_status,
+    parse_alpha_airdrop_article,
 )
-from app.trackers.binance_booster_source import parse_booster_article, booster_status
+from app.trackers.binance_booster_source import booster_status, parse_booster_article
 
 logger = logging.getLogger(__name__)
 PKT = ZoneInfo("Asia/Karachi")
@@ -19,9 +20,16 @@ CATALOGS = (49, 93)
 
 
 class BinanceAnnouncementScanner:
-    def __init__(self, bot, database, http: HttpClient | None = None,
-                 interval_seconds: int = 5, alpha_lifecycle=None,
-                 booster_lifecycle=None, market_service=None) -> None:
+    def __init__(
+        self,
+        bot,
+        database,
+        http: HttpClient | None = None,
+        interval_seconds: int = 5,
+        alpha_lifecycle=None,
+        booster_lifecycle=None,
+        market_service=None,
+    ) -> None:
         self.bot = bot
         self.database = database
         self.http = http or HttpClient(timeout=10)
@@ -43,7 +51,8 @@ class BinanceAnnouncementScanner:
             params={"type": "1", "catalogId": str(catalog_id), "pageNo": "1", "pageSize": "20"},
             headers={
                 "Referer": "https://www.binance.com/en/support/announcement",
-                "Accept-Language": "en", "lang": "en",
+                "Accept-Language": "en",
+                "lang": "en",
             },
         )
         data = payload.get("data", {}) if isinstance(payload, dict) else {}
@@ -79,7 +88,7 @@ class BinanceAnnouncementScanner:
             stamp = int(raw_time)
             if stamp > 10**12:
                 stamp //= 1000
-            published = datetime.fromtimestamp(stamp, timezone.utc).astimezone(PKT)
+            published = datetime.fromtimestamp(stamp, UTC).astimezone(PKT)
             published_text = published.strftime("%Y-%m-%d %H:%M:%S PKT")
         except (TypeError, ValueError, OSError):
             published_text = "Time unavailable"
@@ -118,15 +127,15 @@ class BinanceAnnouncementScanner:
                 if item is None:
                     continue
                 await self.alpha_lifecycle.ingest(
-                    code, item, campaign_status(item),
-                    notify=catalog_id in self._catalog_baseline_done
+                    code,
+                    item,
+                    campaign_status(item),
+                    notify=catalog_id in self._catalog_baseline_done,
                 )
             except Exception:
                 logger.exception("Could not parse Binance Alpha airdrop article %s", code)
 
-    async def _process_booster_articles(
-        self, rows_with_catalog: list[tuple[dict, int]]
-    ) -> None:
+    async def _process_booster_articles(self, rows_with_catalog: list[tuple[dict, int]]) -> None:
         if self.booster_lifecycle is None or self.market_service is None:
             return
         loop = asyncio.get_running_loop()
@@ -149,13 +158,19 @@ class BinanceAnnouncementScanner:
                     article.url,
                     headers={"Referer": "https://www.binance.com/en/support/announcement"},
                 )
-                if self._usdc_price_checked_at == 0 or loop.time() - self._usdc_price_checked_at >= 30:
+                if (
+                    self._usdc_price_checked_at == 0
+                    or loop.time() - self._usdc_price_checked_at >= 30
+                ):
                     stablecoin = await self.market_service.spot("USDC")
                     self._usdc_price = stablecoin.price if stablecoin else None
                     self._usdc_price_checked_at = loop.time()
                 from decimal import Decimal
+
                 campaign = parse_booster_article(
-                    title, html, article.url,
+                    title,
+                    html,
+                    article.url,
                     Decimal(str(self._usdc_price)) if self._usdc_price is not None else None,
                 )
                 if campaign is None:
@@ -164,17 +179,14 @@ class BinanceAnnouncementScanner:
                 if status == "pending":
                     continue
                 await self.booster_lifecycle.ingest(
-                    code, campaign, status,
-                    notify=_catalog_id in self._catalog_baseline_done
+                    code, campaign, status, notify=_catalog_id in self._catalog_baseline_done
                 )
             except Exception:
                 logger.exception("Could not parse Binance Booster article %s", code)
 
     async def _seen(self, key: str) -> bool:
         async with await self.database.connect() as db:
-            cursor = await db.execute(
-                "SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,)
-            )
+            cursor = await db.execute("SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,))
             return await cursor.fetchone() is not None
 
     async def _mark_seen(self, key: str, sent: bool) -> None:
@@ -235,7 +247,9 @@ class BinanceAnnouncementScanner:
                         continue
                     try:
                         await self.bot.send_message(
-                            chat_id=chat_id, text=message, parse_mode="HTML",
+                            chat_id=chat_id,
+                            text=message,
+                            parse_mode="HTML",
                             disable_web_page_preview=True,
                         )
                     except Exception:

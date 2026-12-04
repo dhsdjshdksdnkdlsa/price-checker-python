@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class CoinGeckoProvider:
@@ -24,20 +24,29 @@ class CoinGeckoProvider:
             return None
         item = data[0]
         return MarketSnapshot(
-            symbol=symbol.upper(), price=item.get("current_price"),
-            rank=item.get("market_cap_rank"), volume_24h=item.get("total_volume"),
-            high_24h=item.get("high_24h"), low_24h=item.get("low_24h"),
+            symbol=symbol.upper(),
+            price=item.get("current_price"),
+            rank=item.get("market_cap_rank"),
+            volume_24h=item.get("total_volume"),
+            high_24h=item.get("high_24h"),
+            low_24h=item.get("low_24h"),
             change_24h=item.get("price_change_percentage_24h"),
             change_1h=item.get("price_change_percentage_1h_in_currency"),
             source="CoinGecko",
         )
 
-
-    async def price_by_contract(self, contract: str, platform: str = "binance-smart-chain") -> float | None:
+    async def price_by_contract(
+        self, contract: str, platform: str = "binance-smart-chain"
+    ) -> float | None:
         payload = await self.http.get_json(
             f"{self.BASE}/coins/{platform}/contract/{contract.lower()}",
-            params={"localization": "false", "tickers": "false", "market_data": "true",
-                    "community_data": "false", "developer_data": "false"},
+            params={
+                "localization": "false",
+                "tickers": "false",
+                "market_data": "true",
+                "community_data": "false",
+                "developer_data": "false",
+            },
         )
         market = payload.get("market_data", {}) if isinstance(payload, dict) else {}
         current = market.get("current_price", {})

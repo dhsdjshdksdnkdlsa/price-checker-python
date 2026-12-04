@@ -18,8 +18,9 @@ class PancakeSwapFrontendMonitor:
     browser session used to discover the frontend's live campaign data requests.
     """
 
-    def __init__(self, database, interval_seconds: int = 30,
-                 tge_lifecycle=None, market_service=None) -> None:
+    def __init__(
+        self, database, interval_seconds: int = 30, tge_lifecycle=None, market_service=None
+    ) -> None:
         self.database = database
         self.interval_seconds = max(15, interval_seconds)
         self._capture_tasks: set[asyncio.Task] = set()
@@ -52,9 +53,7 @@ class PancakeSwapFrontendMonitor:
             "response_payload": payload,
         }
         serialized = json.dumps(record, separators=(",", ":"), sort_keys=True, default=str)
-        digest = hashlib.sha256(
-            (request_url + serialized).encode("utf-8")
-        ).hexdigest()
+        digest = hashlib.sha256((request_url + serialized).encode("utf-8")).hexdigest()
         try:
             inserted = await self.database.save_source_response(
                 "pancakeswap_frontend", request_url, digest, record
@@ -62,7 +61,8 @@ class PancakeSwapFrontendMonitor:
             if inserted:
                 logger.info(
                     "Captured PancakeSwap frontend JSON response: %s (%s)",
-                    parsed.netloc, request.method,
+                    parsed.netloc,
+                    request.method,
                 )
             try:
                 page_url = response.frame.url
@@ -93,10 +93,7 @@ class PancakeSwapFrontendMonitor:
             label = str(link.get("text", "")).lower()
             href = str(link.get("href", ""))
             host = urlparse(href).netloc.lower()
-            owned_host = (
-                host == "pancakeswap.finance"
-                or host.endswith(".pancakeswap.finance")
-            )
+            owned_host = host == "pancakeswap.finance" or host.endswith(".pancakeswap.finance")
             is_preaccess = (
                 host == "pi.pancakeswap.finance"
                 or "pre-access" in label
@@ -146,9 +143,7 @@ class PancakeSwapFrontendMonitor:
                 )
                 page = await context.new_page()
                 page.on("response", self._on_response)
-                await page.goto(
-                    START_URL, wait_until="domcontentloaded", timeout=60000
-                )
+                await page.goto(START_URL, wait_until="domcontentloaded", timeout=60000)
                 await page.wait_for_timeout(8000)
                 await self._open_pre_access_route(page)
                 await page.wait_for_timeout(8000)
@@ -159,9 +154,7 @@ class PancakeSwapFrontendMonitor:
                 while True:
                     await page.wait_for_timeout(self.interval_seconds * 1000)
                     try:
-                        await page.reload(
-                            wait_until="domcontentloaded", timeout=60000
-                        )
+                        await page.reload(wait_until="domcontentloaded", timeout=60000)
                         await page.wait_for_timeout(5000)
                         await self._open_pre_access_route(page)
                     except Exception:

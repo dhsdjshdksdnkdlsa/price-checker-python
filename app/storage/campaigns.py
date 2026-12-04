@@ -23,7 +23,6 @@ class CampaignStore:
                 "payload": json.loads(row["payload"]),
             }
 
-
     async def list_verified(self, tracker: str, statuses: tuple[str, ...]) -> list[dict]:
         if not statuses:
             return []

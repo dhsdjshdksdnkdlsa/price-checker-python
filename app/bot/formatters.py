@@ -23,10 +23,15 @@ def render_booster(campaign: BoosterCampaign) -> str:
         lines.append(f"🎟 Slots: {group.slots if group.slots is not None else 'N/A'}")
         reward = group.reward_per_slot
         lines.append(
-            f"🎁 Reward: {reward} {group.reward_currency}" if reward is not None
+            f"🎁 Reward: {reward} {group.reward_currency}"
+            if reward is not None
             else f"🎁 Reward: N/A {group.reward_currency}"
         )
         lines += ["", "🧮 Calculation:", "Reward pool for this task ÷ slots = reward per slot"]
-    lines += ["", f"⏳ End Time: {campaign.ends_utc or 'N/A'}", "",
-              f"🚀 Open Booster: {campaign.url or 'N/A'}"]
+    lines += [
+        "",
+        f"⏳ End Time: {campaign.ends_utc or 'N/A'}",
+        "",
+        f"🚀 Open Booster: {campaign.url or 'N/A'}",
+    ]
     return "\n".join(lines)

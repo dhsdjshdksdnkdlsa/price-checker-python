@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -8,7 +8,8 @@ from app.storage.database import Database
 from app.storage.deliveries import DeliveryStore
 from app.trackers.alpha_airdrop import AlphaAirdrop
 from app.trackers.alpha_airdrop_lifecycle import (
-    AlphaAirdropLifecycle, ALPHA_AIRDROP_ADDRESS,
+    ALPHA_AIRDROP_ADDRESS,
+    AlphaAirdropLifecycle,
 )
 
 
@@ -33,11 +34,16 @@ async def test_claim_progress_is_aggregated_and_reminder_is_edited(tmp_path) -> 
     bot = FakeBot()
     lifecycle = AlphaAirdropLifecycle(database, bot)
     await lifecycle.initialize()
-    start = datetime.now(timezone.utc) - timedelta(minutes=1)
+    start = datetime.now(UTC) - timedelta(minutes=1)
     item = AlphaAirdrop(
-        token="SAMPLE", network="BNB Chain", required_points="200",
-        cost="10 USDT", campaign_type="FSFC", total_slots="2",
-        start_utc=start.isoformat(), contract="0x" + "a" * 40,
+        token="SAMPLE",
+        network="BNB Chain",
+        required_points="200",
+        cost="10 USDT",
+        campaign_type="FSFC",
+        total_slots="2",
+        start_utc=start.isoformat(),
+        contract="0x" + "a" * 40,
         claimed_percent=0,
     )
     await lifecycle.ingest("claim-1", item, status="active")
@@ -60,8 +66,13 @@ async def test_claim_progress_is_aggregated_and_reminder_is_edited(tmp_path) -> 
                 """INSERT INTO chain_events
                    (watched_address,tx_hash,event_type,block_number,payload)
                    VALUES(?,?,?,?,?)""",
-                (ALPHA_AIRDROP_ADDRESS, row["hash"], f"token_transfer:{index}",
-                 100 + index, json.dumps(row)),
+                (
+                    ALPHA_AIRDROP_ADDRESS,
+                    row["hash"],
+                    f"token_transfer:{index}",
+                    100 + index,
+                    json.dumps(row),
+                ),
             )
         await db.commit()
 

@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class BitgetSpotProvider:
@@ -17,10 +17,12 @@ class BitgetSpotProvider:
             item = payload.get("data", [])[0]
             price = float(item["lastPr"])
             return MarketSnapshot(
-                symbol=symbol.upper(), price=price,
+                symbol=symbol.upper(),
+                price=price,
                 volume_24h=float(item["quoteVolume"]),
-                high_24h=float(item["high24h"]), low_24h=float(item["low24h"]),
-                change_24h=float(item["change24h"])*100,
+                high_24h=float(item["high24h"]),
+                low_24h=float(item["low24h"]),
+                change_24h=float(item["change24h"]) * 100,
                 source="Bitget",
             )
         except (KeyError, IndexError, TypeError, ValueError):

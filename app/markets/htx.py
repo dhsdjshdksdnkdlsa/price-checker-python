@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class HTXSpotProvider:
@@ -17,10 +17,12 @@ class HTXSpotProvider:
             tick = payload.get("tick", {})
             price, opening = float(tick["close"]), float(tick["open"])
             return MarketSnapshot(
-                symbol=symbol.upper(), price=price,
+                symbol=symbol.upper(),
+                price=price,
                 volume_24h=float(tick["vol"]),
-                high_24h=float(tick["high"]), low_24h=float(tick["low"]),
-                change_24h=((price-opening)/opening*100) if opening else None,
+                high_24h=float(tick["high"]),
+                low_24h=float(tick["low"]),
+                change_24h=((price - opening) / opening * 100) if opening else None,
                 source="HTX",
             )
         except (KeyError, TypeError, ValueError):

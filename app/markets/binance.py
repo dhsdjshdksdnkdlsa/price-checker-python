@@ -1,11 +1,23 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
-
+from app.services.http import HttpClient
 
 ALLOWED_BINANCE_STOCK_TOKENS = {"TSLAB", "NVDAB", "GOOGLB", "AAPLB"}
 KNOWN_STOCK_BASES = {
-    "TSLA", "NVDA", "GOOGL", "AAPL", "MSFT", "AMZN", "META", "MSTR",
-    "COIN", "NFLX", "SPY", "QQQ", "IWM", "TQQQ", "SQQQ",
+    "TSLA",
+    "NVDA",
+    "GOOGL",
+    "AAPL",
+    "MSFT",
+    "AMZN",
+    "META",
+    "MSTR",
+    "COIN",
+    "NFLX",
+    "SPY",
+    "QQQ",
+    "IWM",
+    "TQQQ",
+    "SQQQ",
 }
 
 
@@ -42,11 +54,13 @@ class BinanceSpotProvider:
         prior_close = float(previous[4])
         change_1h = ((price - prior_close) / prior_close * 100) if prior_close else None
         return MarketSnapshot(
-            symbol=symbol.upper(), price=price,
+            symbol=symbol.upper(),
+            price=price,
             volume_24h=float(ticker["quoteVolume"]),
             volume_1h=float(latest[7]),
             high_24h=float(ticker["highPrice"]),
             low_24h=float(ticker["lowPrice"]),
             change_24h=float(ticker["priceChangePercent"]),
-            change_1h=change_1h, source="Binance",
+            change_1h=change_1h,
+            source="Binance",
         )

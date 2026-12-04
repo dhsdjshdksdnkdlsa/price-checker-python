@@ -20,7 +20,9 @@ def test_booster_article_parses_task_groups_and_reward_per_slot() -> None:
     </body></html>
     """
     campaign = parse_booster_article(
-        "New Booster Campaign", html, "https://example.com/booster",
+        "New Booster Campaign",
+        html,
+        "https://example.com/booster",
         Decimal("0.999"),
     )
     assert campaign is not None

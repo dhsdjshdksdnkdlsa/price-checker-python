@@ -1,10 +1,10 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
-from app.storage.database import Database
 from app.storage.campaigns import CampaignStore
+from app.storage.database import Database
 from app.trackers.binance_wallet_parser import BinanceWalletCampaignParser
 
 
@@ -31,7 +31,7 @@ async def test_pre_access_tge_is_stored_separately_and_correlated(tmp_path) -> N
     parser = BinanceWalletCampaignParser(
         database, tge_lifecycle=lifecycle, market_service=FakeMarket()
     )
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
     end = start + timedelta(hours=2)
     payload = {
         "campaign": {

@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class CoinPaprikaProvider:
@@ -14,8 +14,9 @@ class CoinPaprikaProvider:
             params={"q": symbol.upper(), "c": "currencies", "limit": "20"},
         )
         currencies = payload.get("currencies", []) if isinstance(payload, dict) else []
-        matches = [row for row in currencies
-                   if str(row.get("symbol", "")).upper() == symbol.upper()]
+        matches = [
+            row for row in currencies if str(row.get("symbol", "")).upper() == symbol.upper()
+        ]
         if not matches:
             return None
         ticker = await self.http.get_json(
@@ -23,8 +24,10 @@ class CoinPaprikaProvider:
         )
         quote = ticker.get("quotes", {}).get("USD", {})
         return MarketSnapshot(
-            symbol=symbol.upper(), price=quote.get("price"),
-            rank=ticker.get("rank"), volume_24h=quote.get("volume_24h"),
+            symbol=symbol.upper(),
+            price=quote.get("price"),
+            rank=ticker.get("rank"),
+            volume_24h=quote.get("volume_24h"),
             change_24h=quote.get("percent_change_24h"),
             change_1h=quote.get("percent_change_1h"),
             source="CoinPaprika",

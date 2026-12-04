@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class CoinMarketCapProvider:
@@ -25,8 +25,10 @@ class CoinMarketCapProvider:
         item = rows[0]
         quote = item.get("quote", {}).get("USD", {})
         return MarketSnapshot(
-            symbol=symbol.upper(), price=quote.get("price"),
-            rank=item.get("cmc_rank"), volume_24h=quote.get("volume_24h"),
+            symbol=symbol.upper(),
+            price=quote.get("price"),
+            rank=item.get("cmc_rank"),
+            volume_24h=quote.get("volume_24h"),
             change_24h=quote.get("percent_change_24h"),
             change_1h=quote.get("percent_change_1h"),
             source="CoinMarketCap",

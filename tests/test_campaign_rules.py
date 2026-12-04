@@ -1,5 +1,7 @@
-import pytest
 from decimal import Decimal
+
+import pytest
+
 from app.trackers.alpha_airdrop import AlphaAirdrop, render_detection
 from app.trackers.booster import RewardGroup
 

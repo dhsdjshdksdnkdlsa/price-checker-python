@@ -1,11 +1,18 @@
 """Binance Alpha airdrop lifecycle validation and formatting."""
+
 from dataclasses import dataclass
 from datetime import datetime
+
 from app.services.formatting import utc_time
 
-
 REQUIRED_FIELDS = (
-    "token", "network", "required_points", "cost", "campaign_type", "total_slots", "start_utc"
+    "token",
+    "network",
+    "required_points",
+    "cost",
+    "campaign_type",
+    "total_slots",
+    "start_utc",
 )
 
 
@@ -73,8 +80,9 @@ def render_completion(item: AlphaAirdrop) -> str:
     )
 
 
-def render_points_reduced(item: AlphaAirdrop, reduction: int,
-                          new_points: int, timestamp_utc: str) -> str:
+def render_points_reduced(
+    item: AlphaAirdrop, reduction: int, new_points: int, timestamp_utc: str
+) -> str:
     return (
         "⏸️ AIRDROP points decreased\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
         f"🪙 Token: {item.token or 'N/A'}\n📉 Points reduce: {reduction}\n"

@@ -6,8 +6,8 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from app.blockchain.bsc import BscRpc
-from app.blockchain.bscscan import BscScanClient
 from app.blockchain.bsc_websocket import BscWebSocketWakeup
+from app.blockchain.bscscan import BscScanClient
 
 logger = logging.getLogger(__name__)
 
@@ -23,9 +23,16 @@ WATCHED_ADDRESSES = {
 class BscAddressScanner:
     """Stores watched BSC address history and emits Booster incoming-deposit signals."""
 
-    def __init__(self, database, rpc_url: str, bscscan_key: str,
-                 interval_seconds: int = 20, bot=None, market_service=None,
-                 ws_url: str = "") -> None:
+    def __init__(
+        self,
+        database,
+        rpc_url: str,
+        bscscan_key: str,
+        interval_seconds: int = 20,
+        bot=None,
+        market_service=None,
+        ws_url: str = "",
+    ) -> None:
         self.database = database
         self.rpc = BscRpc(rpc_url) if rpc_url else None
         self.explorer = BscScanClient(bscscan_key) if bscscan_key else None
@@ -60,16 +67,17 @@ class BscAddressScanner:
         token_symbol = html.escape(symbol)
         amount_value = self._token_amount(row)
         amount = (
-            f"{amount_value:,.8f}".rstrip("0").rstrip(".")
-            if amount_value is not None else "N/A"
+            f"{amount_value:,.8f}".rstrip("0").rstrip(".") if amount_value is not None else "N/A"
         )
         price = (
             await self.market_service.price_by_contract(contract)
-            if self.market_service is not None else None
+            if self.market_service is not None
+            else None
         )
         estimated = (
             f"${amount_value * Decimal(str(price)):,.2f}"
-            if amount_value is not None and price is not None else "N/A"
+            if amount_value is not None and price is not None
+            else "N/A"
         )
         message = (
             "🚨 Binance Booster — Early Signal Detected 🚨\n\n"
@@ -84,14 +92,17 @@ class BscAddressScanner:
         for chat_id in await self.database.get_subscribers():
             try:
                 await self.bot.send_message(
-                    chat_id=chat_id, text=message, parse_mode="HTML",
+                    chat_id=chat_id,
+                    text=message,
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
             except Exception:
                 logger.exception("Booster early deposit signal failed for chat %s", chat_id)
 
-    async def _store(self, address_key: str, address: str,
-                     event_type: str, rows: list[dict]) -> int:
+    async def _store(
+        self, address_key: str, address: str, event_type: str, rows: list[dict]
+    ) -> int:
         inserted = 0
         booster_signals = []
         async with await self.database.connect() as db:
@@ -110,8 +121,13 @@ class BscAddressScanner:
                     """INSERT OR IGNORE INTO chain_events
                        (watched_address,tx_hash,event_type,block_number,payload)
                        VALUES(?,?,?,?,?)""",
-                    (address.lower(), tx_hash, stored_type, block,
-                     json.dumps(row, separators=(",", ":"), sort_keys=True)),
+                    (
+                        address.lower(),
+                        tx_hash,
+                        stored_type,
+                        block,
+                        json.dumps(row, separators=(",", ":"), sort_keys=True),
+                    ),
                 )
                 if cursor.rowcount:
                     inserted += 1
@@ -168,9 +184,7 @@ class BscAddressScanner:
 
     async def run(self) -> None:
         if self.rpc is None or self.explorer is None:
-            logger.warning(
-                "BSC scanner disabled: configure both BSC_RPC_URL and BSCSCAN_API_KEY"
-            )
+            logger.warning("BSC scanner disabled: configure both BSC_RPC_URL and BSCSCAN_API_KEY")
             await asyncio.Future()
             return
         websocket_task = None
@@ -188,10 +202,8 @@ class BscAddressScanner:
                     await asyncio.sleep(self.interval_seconds)
                 else:
                     try:
-                        await asyncio.wait_for(
-                            self._ws_event.wait(), timeout=self.interval_seconds
-                        )
-                    except asyncio.TimeoutError:
+                        await asyncio.wait_for(self._ws_event.wait(), timeout=self.interval_seconds)
+                    except TimeoutError:
                         pass
                     self._ws_event.clear()
                     elapsed = loop.time() - last_scan

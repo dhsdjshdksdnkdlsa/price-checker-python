@@ -1,30 +1,31 @@
 import asyncio
 import logging
-from app.markets.models import MarketSnapshot
-from app.markets.coingecko import CoinGeckoProvider
-from app.markets.coinmarketcap import CoinMarketCapProvider
-from app.markets.coinpaprika import CoinPaprikaProvider
+
 from app.markets.binance import BinanceSpotProvider
 from app.markets.binance_alpha import BinanceAlphaProvider
 from app.markets.binance_futures import BinanceFuturesProvider
-from app.markets.okx import OKXSpotProvider
-from app.markets.okx_futures import OKXFuturesProvider
+from app.markets.bingx import BingXSpotProvider
+from app.markets.bingx_futures import BingXFuturesProvider
 from app.markets.bitget import BitgetSpotProvider
 from app.markets.bitget_futures import BitgetFuturesProvider
 from app.markets.bybit import BybitSpotProvider
 from app.markets.bybit_futures import BybitFuturesProvider
-from app.markets.mexc import MEXCSpotProvider
-from app.markets.mexc_futures import MEXCFuturesProvider
+from app.markets.coinbase import CoinbaseSpotProvider
+from app.markets.coingecko import CoinGeckoProvider
+from app.markets.coinmarketcap import CoinMarketCapProvider
+from app.markets.coinpaprika import CoinPaprikaProvider
 from app.markets.gateio import GateIOSpotProvider
 from app.markets.gateio_futures import GateIOFuturesProvider
+from app.markets.htx import HTXSpotProvider
+from app.markets.kraken import KrakenSpotProvider
+from app.markets.kraken_futures import KrakenFuturesProvider
 from app.markets.kucoin import KuCoinSpotProvider
 from app.markets.kucoin_futures import KuCoinFuturesProvider
-from app.markets.kraken_futures import KrakenFuturesProvider
-from app.markets.kraken import KrakenSpotProvider
-from app.markets.bingx import BingXSpotProvider
-from app.markets.bingx_futures import BingXFuturesProvider
-from app.markets.coinbase import CoinbaseSpotProvider
-from app.markets.htx import HTXSpotProvider
+from app.markets.mexc import MEXCSpotProvider
+from app.markets.mexc_futures import MEXCFuturesProvider
+from app.markets.models import MarketSnapshot
+from app.markets.okx import OKXSpotProvider
+from app.markets.okx_futures import OKXFuturesProvider
 from app.markets.upbit import UpbitSpotProvider
 from app.markets.weex import WEEXSpotProvider
 from app.services.http import HttpClient
@@ -87,8 +88,9 @@ class MarketService:
             logger.warning("Global rank enrichment unavailable for %s", snapshot.symbol)
         return snapshot
 
-    async def _priority_lookup(self, providers, symbol: str,
-                               per_provider_wait: float = 1.5) -> MarketSnapshot | None:
+    async def _priority_lookup(
+        self, providers, symbol: str, per_provider_wait: float = 1.5
+    ) -> MarketSnapshot | None:
         tasks = [asyncio.create_task(provider.lookup(symbol)) for provider in providers]
         try:
             for provider, task in zip(providers, tasks):
@@ -96,16 +98,19 @@ class MarketService:
                     snapshot = await asyncio.wait_for(
                         asyncio.shield(task), timeout=per_provider_wait
                     )
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     logger.debug(
                         "Market source %s exceeded priority wait for %s",
-                        provider.__class__.__name__, symbol,
+                        provider.__class__.__name__,
+                        symbol,
                     )
                     continue
                 except Exception:
                     logger.warning(
                         "Market source %s failed for %s",
-                        provider.__class__.__name__, symbol, exc_info=True,
+                        provider.__class__.__name__,
+                        symbol,
+                        exc_info=True,
                     )
                     continue
                 if snapshot is not None:
@@ -135,7 +140,9 @@ class MarketService:
             if isinstance(result, Exception):
                 logger.warning(
                     "Alert market source %s failed for %s: %r",
-                    provider.__class__.__name__, symbol, result,
+                    provider.__class__.__name__,
+                    symbol,
+                    result,
                 )
                 continue
             if result is not None:

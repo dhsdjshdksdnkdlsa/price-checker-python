@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 
 from app.trackers.alpha_airdrop import AlphaAirdrop
@@ -40,11 +40,13 @@ def _text(html: str) -> str:
             lines.append(cleaned)
     return "\n".join(lines)
 
+
 def _field(text: str, labels: tuple[str, ...], pattern: str) -> str | None:
     label_pattern = "|".join(re.escape(label) for label in labels)
     match = re.search(
         rf"(?:{label_pattern})\s*[:：\-]\s*({pattern})",
-        text, flags=re.IGNORECASE,
+        text,
+        flags=re.IGNORECASE,
     )
     return match.group(1).strip() if match else None
 
@@ -62,55 +64,67 @@ def _start_time(value: str | None) -> str | None:
     )
     for fmt in formats:
         try:
-            parsed = datetime.strptime(normalized, fmt).replace(tzinfo=timezone.utc)
+            parsed = datetime.strptime(normalized, fmt).replace(tzinfo=UTC)
             return parsed.isoformat()
         except ValueError:
             continue
     try:
         parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc).isoformat()
+            parsed = parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(UTC).isoformat()
     except ValueError:
         return None
 
 
-def parse_alpha_airdrop_article(title: str, html: str,
-                                contract: str | None = None) -> AlphaAirdrop | None:
+def parse_alpha_airdrop_article(
+    title: str, html: str, contract: str | None = None
+) -> AlphaAirdrop | None:
     lowered = title.lower()
     if "alpha" not in lowered or "airdrop" not in lowered:
         return None
     text = _text(html)
     token = _field(
-        text, ("Token", "Token Name", "Asset"),
+        text,
+        ("Token", "Token Name", "Asset"),
         r"[A-Za-z0-9][A-Za-z0-9._-]{1,30}",
     )
     network = _field(
-        text, ("Network", "Chain"),
+        text,
+        ("Network", "Chain"),
         r"[^\n|]{2,50}",
     )
     points = _field(
-        text, ("Required Alpha Points", "Alpha Points", "Points Required"),
+        text,
+        ("Required Alpha Points", "Alpha Points", "Points Required"),
         r"[0-9][0-9,]*",
     )
     cost = _field(text, ("Cost", "Claim Cost", "Fee"), r"[^\n|]{1,60}")
     campaign_type = _field(text, ("Type", "Airdrop Type"), r"FSFC|Priority")
     slots = _field(
-        text, ("Total Slots", "Available Slots", "Slots"),
+        text,
+        ("Total Slots", "Available Slots", "Slots"),
         r"[0-9][0-9,]*",
     )
     start_raw = _field(
-        text, ("Airdrop Start", "Claim Start", "Start Time"),
+        text,
+        ("Airdrop Start", "Claim Start", "Start Time"),
         r"[^\n|]{8,60}",
     )
     parsed_start = _start_time(start_raw)
     contract_match = re.search(
         r"(?:Contract Address|Token Contract|Contract)\s*[:：]\s*(0x[a-fA-F0-9]{40})",
-        text, flags=re.IGNORECASE,
+        text,
+        flags=re.IGNORECASE,
     )
     return AlphaAirdrop(
-        token=token, network=network, required_points=points, cost=cost,
-        campaign_type=campaign_type, total_slots=slots, start_utc=parsed_start,
+        token=token,
+        network=network,
+        required_points=points,
+        cost=cost,
+        campaign_type=campaign_type,
+        total_slots=slots,
+        start_utc=parsed_start,
         contract=contract or (contract_match.group(1) if contract_match else None),
     )
 
@@ -123,5 +137,5 @@ def campaign_status(item: AlphaAirdrop) -> str:
     except ValueError:
         return "pending"
     if start.tzinfo is None:
-        start = start.replace(tzinfo=timezone.utc)
-    return "upcoming" if start > datetime.now(timezone.utc) else "active"
+        start = start.replace(tzinfo=UTC)
+    return "upcoming" if start > datetime.now(UTC) else "active"

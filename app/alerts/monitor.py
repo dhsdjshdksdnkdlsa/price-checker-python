@@ -7,8 +7,9 @@ from app.markets.service import MarketService
 logger = logging.getLogger(__name__)
 
 
-async def watch_price_alerts(bot, database, market_service: MarketService,
-                             interval_seconds: int = 15) -> None:
+async def watch_price_alerts(
+    bot, database, market_service: MarketService, interval_seconds: int = 15
+) -> None:
     alerts = AlertService(database)
     while True:
         try:
@@ -18,8 +19,10 @@ async def watch_price_alerts(bot, database, market_service: MarketService,
                 target = float(alert["target_price"])
                 crossed = next(
                     (
-                        snapshot for snapshot in snapshots
-                        if snapshot.price is not None and (
+                        snapshot
+                        for snapshot in snapshots
+                        if snapshot.price is not None
+                        and (
                             float(snapshot.price) >= target
                             if alert["direction"] == "above"
                             else float(snapshot.price) <= target

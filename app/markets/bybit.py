@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class BybitSpotProvider:
@@ -18,11 +18,13 @@ class BybitSpotProvider:
             item = result.get("result", {}).get("list", [])[0]
             price, open_price = float(item["lastPrice"]), float(item["prevPrice1h"])
             return MarketSnapshot(
-                symbol=symbol.upper(), price=price,
+                symbol=symbol.upper(),
+                price=price,
                 volume_24h=float(item["turnover24h"]),
-                high_24h=float(item["highPrice24h"]), low_24h=float(item["lowPrice24h"]),
-                change_24h=float(item["price24hPcnt"])*100,
-                change_1h=((price-open_price)/open_price*100) if open_price else None,
+                high_24h=float(item["highPrice24h"]),
+                low_24h=float(item["lowPrice24h"]),
+                change_24h=float(item["price24hPcnt"]) * 100,
+                change_1h=((price - open_price) / open_price * 100) if open_price else None,
                 source="Bybit",
             )
         except (KeyError, IndexError, TypeError, ValueError):

@@ -1,4 +1,4 @@
-from decimal import Decimal, InvalidOperation, ROUND_DOWN
+from decimal import Decimal, InvalidOperation
 
 
 def dec(value: object) -> Decimal | None:
@@ -24,8 +24,9 @@ def reward_per_slot(pool: object, slots: object) -> Decimal | None:
     return divide(pool, slots)
 
 
-def tge_allocation(contribution: object, target_raise: object,
-                   offering: object, raised: object) -> Decimal | None:
+def tge_allocation(
+    contribution: object, target_raise: object, offering: object, raised: object
+) -> Decimal | None:
     """Pro-rata illustrative allocation; use only when campaign terms confirm this rule."""
     contribution_d, target_d = dec(contribution), dec(target_raise)
     offering_d, raised_d = dec(offering), dec(raised)

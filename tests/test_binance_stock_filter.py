@@ -11,12 +11,16 @@ class FakeHttp:
         self.calls.append(params)
         if url.endswith("/ticker/24hr"):
             return {
-                "lastPrice": "100", "quoteVolume": "5000",
-                "highPrice": "105", "lowPrice": "95",
+                "lastPrice": "100",
+                "quoteVolume": "5000",
+                "highPrice": "105",
+                "lowPrice": "95",
                 "priceChangePercent": "2",
             }
-        return [[0, "98", "102", "97", "99", "1", 0, "2500"],
-                [0, "99", "103", "98", "100", "1", 0, "2600"]]
+        return [
+            [0, "98", "102", "97", "99", "1", 0, "2500"],
+            [0, "99", "103", "98", "100", "1", 0, "2600"],
+        ]
 
 
 @pytest.mark.asyncio

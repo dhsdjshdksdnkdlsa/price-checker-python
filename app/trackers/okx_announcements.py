@@ -1,7 +1,7 @@
-import html
 import asyncio
+import html
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.services.http import HttpClient
@@ -13,8 +13,9 @@ API_URL = "https://www.okx.com/api/v5/support/announcements"
 
 
 class OKXAnnouncementScanner:
-    def __init__(self, bot, database, http: HttpClient | None = None,
-                 interval_seconds: int = 5) -> None:
+    def __init__(
+        self, bot, database, http: HttpClient | None = None, interval_seconds: int = 5
+    ) -> None:
         self.bot = bot
         self.database = database
         self.http = http or HttpClient(timeout=10)
@@ -38,7 +39,7 @@ class OKXAnnouncementScanner:
             return None
         try:
             stamp = int(published_raw) / 1000
-            published = datetime.fromtimestamp(stamp, timezone.utc).astimezone(PKT)
+            published = datetime.fromtimestamp(stamp, UTC).astimezone(PKT)
             published_text = published.strftime("%Y-%m-%d %H:%M:%S PKT")
         except (TypeError, ValueError, OSError):
             published_text = "Time unavailable"
@@ -50,9 +51,7 @@ class OKXAnnouncementScanner:
 
     async def _seen(self, key: str) -> bool:
         async with await self.database.connect() as db:
-            cursor = await db.execute(
-                "SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,)
-            )
+            cursor = await db.execute("SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,))
             return await cursor.fetchone() is not None
 
     async def _mark_seen(self, key: str, sent: bool) -> None:
@@ -98,7 +97,9 @@ class OKXAnnouncementScanner:
                     continue
                 try:
                     await self.bot.send_message(
-                        chat_id=chat_id, text=message, parse_mode="HTML",
+                        chat_id=chat_id,
+                        text=message,
+                        parse_mode="HTML",
                         disable_web_page_preview=True,
                     )
                 except Exception:

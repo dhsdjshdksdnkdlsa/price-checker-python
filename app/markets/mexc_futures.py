@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class MEXCFuturesProvider:
@@ -16,11 +16,14 @@ class MEXCFuturesProvider:
             )
             item = payload.get("data", {})
             return MarketSnapshot(
-                symbol=symbol.upper(), price=float(item["lastPrice"]),
+                symbol=symbol.upper(),
+                price=float(item["lastPrice"]),
                 volume_24h=float(item["amount24"]),
-                high_24h=float(item["high24Price"]), low_24h=float(item["low24Price"]),
-                change_24h=float(item["riseFallRate"])*100,
-                source="MEXC USDT Perpetual", market_type="perpetual",
+                high_24h=float(item["high24Price"]),
+                low_24h=float(item["low24Price"]),
+                change_24h=float(item["riseFallRate"]) * 100,
+                source="MEXC USDT Perpetual",
+                market_type="perpetual",
             )
         except (KeyError, TypeError, ValueError):
             return None

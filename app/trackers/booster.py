@@ -1,8 +1,9 @@
 """Binance Booster campaign models and reward calculations."""
+
 from dataclasses import dataclass, field
 from decimal import Decimal
-from app.services.calculations import reward_per_slot
 
+from app.services.calculations import reward_per_slot
 
 BOOSTER_ADDRESS = "0x317Cd61fa24e2E4068b4C47Bd58D5fC9f4E7A12b"
 

@@ -1,5 +1,5 @@
 from app.markets.models import MarketSnapshot
-from app.services.formatting import money, compact, change
+from app.services.formatting import change, money
 
 
 def render_market(snapshot: MarketSnapshot, quantity: float | None = None) -> str:

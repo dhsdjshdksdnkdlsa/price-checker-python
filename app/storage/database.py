@@ -1,7 +1,7 @@
-from pathlib import Path
 import json
-import aiosqlite
+from pathlib import Path
 
+import aiosqlite
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -109,8 +109,7 @@ class Database:
         connection.row_factory = aiosqlite.Row
         return _ConnectionContext(connection)
 
-    async def register_subscriber(self, chat_id: int, chat_type: str,
-                                  title: str | None) -> None:
+    async def register_subscriber(self, chat_id: int, chat_type: str, title: str | None) -> None:
         async with await self.connect() as db:
             await db.execute(
                 """INSERT INTO announcement_subscribers(chat_id,chat_type,title,is_active)
@@ -125,7 +124,8 @@ class Database:
         async with await self.connect() as db:
             await db.execute(
                 """UPDATE announcement_subscribers SET is_active=0,
-                   updated_at=CURRENT_TIMESTAMP WHERE chat_id=?""", (chat_id,)
+                   updated_at=CURRENT_TIMESTAMP WHERE chat_id=?""",
+                (chat_id,),
             )
             await db.commit()
 
@@ -145,11 +145,11 @@ class Database:
             row = await cursor.fetchone()
             if row is None:
                 return None, False
-            return (int(row["cursor"]) if row["cursor"] else None,
-                    bool(row["baseline_complete"]))
+            return (int(row["cursor"]) if row["cursor"] else None, bool(row["baseline_complete"]))
 
-    async def set_scanner_cursor(self, name: str, cursor_value: int,
-                                 baseline_complete: bool = True) -> None:
+    async def set_scanner_cursor(
+        self, name: str, cursor_value: int, baseline_complete: bool = True
+    ) -> None:
         async with await self.connect() as db:
             await db.execute(
                 """INSERT INTO scanner_state(scanner_name,cursor,baseline_complete)
@@ -160,8 +160,9 @@ class Database:
             )
             await db.commit()
 
-    async def save_campaign(self, tracker: str, campaign_id: str, status: str,
-                            verified: bool, payload: dict) -> None:
+    async def save_campaign(
+        self, tracker: str, campaign_id: str, status: str, verified: bool, payload: dict
+    ) -> None:
         async with await self.connect() as db:
             await db.execute(
                 """INSERT INTO campaigns(tracker,campaign_id,status,verified,payload)
@@ -169,19 +170,29 @@ class Database:
                    ON CONFLICT(tracker,campaign_id) DO UPDATE SET
                    status=excluded.status,verified=excluded.verified,
                    payload=excluded.payload,updated_at=CURRENT_TIMESTAMP""",
-                (tracker, campaign_id, status, int(verified),
-                 json.dumps(payload, separators=(",", ":"), default=str)),
+                (
+                    tracker,
+                    campaign_id,
+                    status,
+                    int(verified),
+                    json.dumps(payload, separators=(",", ":"), default=str),
+                ),
             )
             await db.commit()
 
-    async def save_source_response(self, source: str, request_url: str,
-                                   payload_hash: str, payload: dict) -> bool:
+    async def save_source_response(
+        self, source: str, request_url: str, payload_hash: str, payload: dict
+    ) -> bool:
         async with await self.connect() as db:
             cursor = await db.execute(
                 """INSERT OR IGNORE INTO source_responses
                    (source,request_url,payload_hash,payload) VALUES(?,?,?,?)""",
-                (source, request_url, payload_hash,
-                 json.dumps(payload, separators=(",", ":"), default=str)),
+                (
+                    source,
+                    request_url,
+                    payload_hash,
+                    json.dumps(payload, separators=(",", ":"), default=str),
+                ),
             )
             await db.commit()
             return cursor.rowcount > 0

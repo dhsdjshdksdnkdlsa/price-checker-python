@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class OKXFuturesProvider:
@@ -22,12 +22,15 @@ class OKXFuturesProvider:
             candle = candles.get("data", [])[0]
             price, open_price = float(item["last"]), float(candle[1])
             return MarketSnapshot(
-                symbol=symbol.upper(), price=price,
+                symbol=symbol.upper(),
+                price=price,
                 volume_24h=float(item.get("volCcy24h", 0)),
                 volume_1h=float(candle[6]),
-                high_24h=float(item["high24h"]), low_24h=float(item["low24h"]),
-                change_1h=((price-open_price)/open_price*100) if open_price else None,
-                source="OKX Perpetual", market_type="perpetual",
+                high_24h=float(item["high24h"]),
+                low_24h=float(item["low24h"]),
+                change_1h=((price - open_price) / open_price * 100) if open_price else None,
+                source="OKX Perpetual",
+                market_type="perpetual",
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None

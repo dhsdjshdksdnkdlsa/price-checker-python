@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class BingXSpotProvider:
@@ -18,9 +18,11 @@ class BingXSpotProvider:
             if isinstance(item, list):
                 item = item[0]
             return MarketSnapshot(
-                symbol=symbol.upper(), price=float(item["lastPrice"]),
+                symbol=symbol.upper(),
+                price=float(item["lastPrice"]),
                 volume_24h=float(item["quoteVolume"]),
-                high_24h=float(item["highPrice"]), low_24h=float(item["lowPrice"]),
+                high_24h=float(item["highPrice"]),
+                low_24h=float(item["lowPrice"]),
                 change_24h=float(item["priceChangePercent"]),
                 source="BingX",
             )

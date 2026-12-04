@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -23,9 +23,15 @@ class FakeBot:
 
 def complete_item(start: datetime, points: int = 200) -> AlphaAirdrop:
     return AlphaAirdrop(
-        token="SAMPLE", network="BNB Chain", required_points=str(points),
-        cost="10 USDT", campaign_type="FSFC", total_slots="1000",
-        start_utc=start.isoformat(), contract="0xabc", claimed_percent=0,
+        token="SAMPLE",
+        network="BNB Chain",
+        required_points=str(points),
+        cost="10 USDT",
+        campaign_type="FSFC",
+        total_slots="1000",
+        start_utc=start.isoformat(),
+        contract="0xabc",
+        claimed_percent=0,
     )
 
 
@@ -37,7 +43,7 @@ async def test_airdrop_lifecycle_requires_verified_fields_and_edits_reminder(tmp
     bot = FakeBot()
     lifecycle = AlphaAirdropLifecycle(database, bot)
     await lifecycle.initialize()
-    start = datetime.now(timezone.utc) + timedelta(minutes=5)
+    start = datetime.now(UTC) + timedelta(minutes=5)
 
     incomplete = AlphaAirdrop(token="SAMPLE", network="BNB Chain")
     assert not await lifecycle.ingest("campaign-1", incomplete)
@@ -69,7 +75,7 @@ async def test_points_reduction_sends_separate_notice(tmp_path) -> None:
     bot = FakeBot()
     lifecycle = AlphaAirdropLifecycle(database, bot)
     await lifecycle.initialize()
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
 
     await lifecycle.ingest("campaign-2", complete_item(start, 200))
     await lifecycle.ingest("campaign-2", complete_item(start, 150))

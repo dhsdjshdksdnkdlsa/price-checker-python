@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pytest
 
 from app.storage.database import Database

@@ -2,22 +2,35 @@ import ast
 import operator
 import re
 from decimal import Decimal
+
 from telegram import Update
 from telegram.constants import ChatType
-from telegram.ext import Application, ChatMemberHandler, CommandHandler, ContextTypes, MessageHandler, filters
+from telegram.ext import (
+    Application,
+    ChatMemberHandler,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
 
-from app.markets.service import MarketService
-from app.markets.render import render_market
 from app.alerts.service import AlertService
+from app.markets.render import render_market
+from app.markets.service import MarketService
 from app.trackers.alpha_airdrop import AlphaAirdrop, render_active
 from app.trackers.alpha_tge import TGE
 from app.trackers.booster import BoosterCampaign, RewardGroup
-from app.trackers.rendering import render_tge_live, render_booster_campaign
+from app.trackers.rendering import render_booster_campaign, render_tge_live
 
 _SAFE_OPERATORS = {
-    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-    ast.Div: operator.truediv, ast.Pow: operator.pow, ast.USub: operator.neg,
-    ast.UAdd: operator.pos, ast.Mod: operator.mod,
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+    ast.Mod: operator.mod,
 }
 
 
@@ -83,7 +96,11 @@ async def new_member_welcome(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if change is None or change.chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
         return
     old_status, new_status = change.old_chat_member.status, change.new_chat_member.status
-    if old_status not in ("left", "kicked") or new_status not in ("member", "administrator", "restricted"):
+    if old_status not in ("left", "kicked") or new_status not in (
+        "member",
+        "administrator",
+        "restricted",
+    ):
         return
     member = change.new_chat_member.user
     if member.is_bot:
@@ -138,9 +155,13 @@ async def _market_command(update: Update, context: ContextTypes.DEFAULT_TYPE, ki
         await update.effective_message.reply_text("Please provide a valid token symbol.")
         return
     service = _market_service(context)
-    snapshot = (await service.alpha(symbol) if kind == "alpha" else
-                await service.futures(symbol) if kind == "prep" else
-                await service.spot(symbol))
+    snapshot = (
+        await service.alpha(symbol)
+        if kind == "alpha"
+        else await service.futures(symbol)
+        if kind == "prep"
+        else await service.spot(symbol)
+    )
     if snapshot is None:
         await update.effective_message.reply_text(
             "⚠️ Verified data is not available for this request yet. "
@@ -196,10 +217,14 @@ async def airdrop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
     for row in rows:
         item = AlphaAirdrop(
-            token=row.get("token"), network=row.get("network"),
-            required_points=row.get("required_points"), cost=row.get("cost"),
-            campaign_type=row.get("campaign_type"), total_slots=row.get("total_slots"),
-            start_utc=row.get("start_utc"), contract=row.get("contract"),
+            token=row.get("token"),
+            network=row.get("network"),
+            required_points=row.get("required_points"),
+            cost=row.get("cost"),
+            campaign_type=row.get("campaign_type"),
+            total_slots=row.get("total_slots"),
+            start_utc=row.get("start_utc"),
+            contract=row.get("contract"),
             claimed_percent=row.get("claimed_percent"),
         )
         await update.effective_message.reply_text(render_active(item))
@@ -212,17 +237,21 @@ async def tge_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
     for row in rows:
         tge = TGE(
-            token=row["token"], contract=row["contract"],
+            token=row["token"],
+            contract=row["contract"],
             offering=_decimal(row.get("offering")),
             target_bnb=_decimal(row.get("target_bnb")),
             raised_bnb=_decimal(row.get("raised_bnb")),
             user_cap_bnb=_decimal(row.get("user_cap_bnb")),
             token_price_bnb=_decimal(row.get("token_price_bnb")),
             bnb_usd=_decimal(row.get("bnb_usd")),
-            participants=row.get("participants"), slots=row.get("slots"),
-            start_utc=row.get("start_utc"), end_utc=row.get("end_utc"),
+            participants=row.get("participants"),
+            slots=row.get("slots"),
+            start_utc=row.get("start_utc"),
+            end_utc=row.get("end_utc"),
             campaign_type=row.get("campaign_type"),
-            required_points=row.get("required_points"), cost=_decimal(row.get("cost")),
+            required_points=row.get("required_points"),
+            cost=_decimal(row.get("cost")),
         )
         await update.effective_message.reply_text(render_tge_live(tge))
 
@@ -237,21 +266,29 @@ async def booster_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             RewardGroup(
                 task_names=group.get("task_names", []),
                 reward_pool=_decimal(group.get("reward_pool")),
-                slots=group.get("slots"), reward_currency=group.get("reward_currency", "USDC"),
+                slots=group.get("slots"),
+                reward_currency=group.get("reward_currency", "USDC"),
                 winner_count=group.get("winner_count"),
                 random_winners=bool(group.get("random_winners", False)),
             )
             for group in row.get("reward_groups", [])
         ]
         campaign = BoosterCampaign(
-            name=row.get("name", "N/A"), reward_pool=row.get("reward_pool_display"),
-            alpha_points=row.get("alpha_points"), cost=row.get("cost"),
-            tasks=row.get("tasks", []), reward_groups=groups,
-            starts_utc=row.get("starts_utc"), ends_utc=row.get("ends_utc"),
-            url=row.get("url"), live_verified=True, usdc_usd=_decimal(row.get("usdc_usd")),
+            name=row.get("name", "N/A"),
+            reward_pool=row.get("reward_pool_display"),
+            alpha_points=row.get("alpha_points"),
+            cost=row.get("cost"),
+            tasks=row.get("tasks", []),
+            reward_groups=groups,
+            starts_utc=row.get("starts_utc"),
+            ends_utc=row.get("ends_utc"),
+            url=row.get("url"),
+            live_verified=True,
+            usdc_usd=_decimal(row.get("usdc_usd")),
         )
         await update.effective_message.reply_text(
-            render_booster_campaign(campaign), parse_mode="HTML",
+            render_booster_campaign(campaign),
+            parse_mode="HTML",
             disable_web_page_preview=True,
         )
 
@@ -292,12 +329,10 @@ async def calculator_message(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 
 def register_handlers(application: Application) -> None:
-    application.add_handler(ChatMemberHandler(
-        bot_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER
-    ))
-    application.add_handler(ChatMemberHandler(
-        new_member_welcome, ChatMemberHandler.CHAT_MEMBER
-    ))
+    application.add_handler(
+        ChatMemberHandler(bot_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER)
+    )
+    application.add_handler(ChatMemberHandler(new_member_welcome, ChatMemberHandler.CHAT_MEMBER))
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("myid", myid_command))
     application.add_handler(CommandHandler("status", status_command))

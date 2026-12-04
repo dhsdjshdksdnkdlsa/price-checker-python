@@ -3,6 +3,7 @@
 Each exchange is intended to run in its own supervised task. Endpoint discovery and
 classification must be validated against current official APIs before enabling alerts.
 """
+
 from dataclasses import dataclass
 
 

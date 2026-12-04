@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class BitgetFuturesProvider:
@@ -17,11 +17,14 @@ class BitgetFuturesProvider:
             )
             item = payload.get("data", [])[0]
             return MarketSnapshot(
-                symbol=symbol.upper(), price=float(item["lastPr"]),
+                symbol=symbol.upper(),
+                price=float(item["lastPr"]),
                 volume_24h=float(item["quoteVolume"]),
-                high_24h=float(item["high24h"]), low_24h=float(item["low24h"]),
-                change_24h=float(item["change24h"])*100,
-                source="Bitget USDT Perpetual", market_type="perpetual",
+                high_24h=float(item["high24h"]),
+                low_24h=float(item["low24h"]),
+                change_24h=float(item["change24h"]) * 100,
+                source="Bitget USDT Perpetual",
+                market_type="perpetual",
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from app.services.calculations import divide, refund
 
 
@@ -18,27 +19,29 @@ def calculate_tge_allocation(
     total_raised_bnb: Decimal | None,
     token_price_bnb: Decimal | None,
 ) -> TGEAllocation:
-    if (offering_tokens is None or total_raised_bnb is None
-            or token_price_bnb is None or total_raised_bnb <= 0
-            or token_price_bnb <= 0):
+    if (
+        offering_tokens is None
+        or total_raised_bnb is None
+        or token_price_bnb is None
+        or total_raised_bnb <= 0
+        or token_price_bnb <= 0
+    ):
         return TGEAllocation(contribution_bnb, None, None, None)
     tokens = contribution_bnb / total_raised_bnb * offering_tokens
     cost = tokens * token_price_bnb
     returned = refund(contribution_bnb, cost)
-    return TGEAllocation(
-        contribution_bnb, tokens, cost, returned
-    )
+    return TGEAllocation(contribution_bnb, tokens, cost, returned)
 
 
-def booster_reward_per_winner(pool: Decimal | None,
-                              winners: int | None) -> Decimal | None:
+def booster_reward_per_winner(pool: Decimal | None, winners: int | None) -> Decimal | None:
     if pool is None or winners is None or winners <= 0:
         return None
     return divide(pool, winners)
 
 
-def booster_total_allocation(reward_per_winner: Decimal | None,
-                             winners: int | None) -> Decimal | None:
+def booster_total_allocation(
+    reward_per_winner: Decimal | None, winners: int | None
+) -> Decimal | None:
     if reward_per_winner is None or winners is None or winners < 0:
         return None
     return reward_per_winner * winners
@@ -56,10 +59,10 @@ def countdown(end_time: str | None, now: datetime | None = None) -> str:
     try:
         end = datetime.fromisoformat(end_time.replace("Z", "+00:00"))
         if end.tzinfo is None:
-            end = end.replace(tzinfo=timezone.utc)
+            end = end.replace(tzinfo=UTC)
     except ValueError:
         return "N/A"
-    current = now or datetime.now(timezone.utc)
+    current = now or datetime.now(UTC)
     seconds = max(0, int((end - current).total_seconds()))
     days, remainder = divmod(seconds, 86400)
     hours, remainder = divmod(remainder, 3600)

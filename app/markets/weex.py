@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class WEEXSpotProvider:
@@ -16,10 +16,12 @@ class WEEXSpotProvider:
             )
             item = payload[0] if isinstance(payload, list) else payload
             return MarketSnapshot(
-                symbol=symbol.upper(), price=float(item["lastPrice"]),
+                symbol=symbol.upper(),
+                price=float(item["lastPrice"]),
                 volume_24h=float(item["quoteVolume"]),
-                high_24h=float(item["highPrice"]), low_24h=float(item["lowPrice"]),
-                change_24h=float(item["priceChangePercent"])*100,
+                high_24h=float(item["highPrice"]),
+                low_24h=float(item["lowPrice"]),
+                change_24h=float(item["priceChangePercent"]) * 100,
                 source="WEEX",
             )
         except (KeyError, IndexError, TypeError, ValueError):

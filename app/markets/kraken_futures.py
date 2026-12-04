@@ -25,10 +25,12 @@ class KrakenFuturesProvider:
         except (TypeError, ValueError):
             quote_volume = None
         return MarketSnapshot(
-            symbol=symbol.upper(), price=float(price),
+            symbol=symbol.upper(),
+            price=float(price),
             volume_24h=quote_volume,
             high_24h=float(item["high"]) if item.get("high") is not None else None,
             low_24h=float(item["low"]) if item.get("low") is not None else None,
             change_24h=float(item["change24h"]) if item.get("change24h") is not None else None,
-            source="Kraken Futures", market_type="futures",
+            source="Kraken Futures",
+            market_type="futures",
         )

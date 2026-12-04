@@ -1,8 +1,9 @@
 """Binance Alpha TGE tracker domain models and calculations."""
+
 from dataclasses import dataclass
 from decimal import Decimal
-from app.services.calculations import oversubscription, tge_allocation, refund
 
+from app.services.calculations import oversubscription, refund, tge_allocation
 
 TGE_ADDRESS = "0x46c84F9493aCB866a8465B0EB16AE2da1E404922"
 
@@ -33,18 +34,17 @@ class TGE:
         if self.token_price_bnb is None or self.token_price_bnb <= 0:
             return None
         is_oversubscribed = (
-            (self.oversub_multiple is not None and self.oversub_multiple > 1)
-            or bool(self.campaign_type and "OVER" in self.campaign_type.upper())
-        )
+            self.oversub_multiple is not None and self.oversub_multiple > 1
+        ) or bool(self.campaign_type and "OVER" in self.campaign_type.upper())
         if is_oversubscribed:
             if self.offering is None or self.target_bnb is None or self.raised_bnb is None:
                 return None
-            return tge_allocation(
-                contribution, self.target_bnb, self.offering, self.raised_bnb
-            )
+            return tge_allocation(contribution, self.target_bnb, self.offering, self.raised_bnb)
         return contribution / self.token_price_bnb
 
-    def financials(self, contribution: Decimal) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
+    def financials(
+        self, contribution: Decimal
+    ) -> tuple[Decimal | None, Decimal | None, Decimal | None]:
         allocation = self.allocation(contribution)
         if allocation is None or self.token_price_bnb is None:
             return allocation, None, None

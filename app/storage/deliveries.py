@@ -19,8 +19,9 @@ class DeliveryStore:
             )
             await db.commit()
 
-    async def get(self, tracker: str, campaign_id: str, chat_id: int,
-                  message_type: str) -> dict | None:
+    async def get(
+        self, tracker: str, campaign_id: str, chat_id: int, message_type: str
+    ) -> dict | None:
         async with await self.database.connect() as db:
             cursor = await db.execute(
                 """SELECT * FROM campaign_deliveries
@@ -30,10 +31,16 @@ class DeliveryStore:
             row = await cursor.fetchone()
             return dict(row) if row else None
 
-    async def save(self, tracker: str, campaign_id: str, chat_id: int,
-                   message_id: int, message_type: str,
-                   last_percent: float | None = None,
-                   completed: bool = False) -> None:
+    async def save(
+        self,
+        tracker: str,
+        campaign_id: str,
+        chat_id: int,
+        message_id: int,
+        message_type: str,
+        last_percent: float | None = None,
+        completed: bool = False,
+    ) -> None:
         async with await self.database.connect() as db:
             await db.execute(
                 """INSERT INTO campaign_deliveries
@@ -42,14 +49,27 @@ class DeliveryStore:
                    ON CONFLICT(tracker,campaign_id,chat_id,message_type) DO UPDATE SET
                    message_id=excluded.message_id,last_percent=excluded.last_percent,
                    completed=excluded.completed,updated_at=CURRENT_TIMESTAMP""",
-                (tracker, campaign_id, chat_id, message_id, message_type,
-                 last_percent, int(completed)),
+                (
+                    tracker,
+                    campaign_id,
+                    chat_id,
+                    message_id,
+                    message_type,
+                    last_percent,
+                    int(completed),
+                ),
             )
             await db.commit()
 
-    async def update_progress(self, tracker: str, campaign_id: str, chat_id: int,
-                              message_type: str, percent: float,
-                              completed: bool = False) -> None:
+    async def update_progress(
+        self,
+        tracker: str,
+        campaign_id: str,
+        chat_id: int,
+        message_type: str,
+        percent: float,
+        completed: bool = False,
+    ) -> None:
         async with await self.database.connect() as db:
             await db.execute(
                 """UPDATE campaign_deliveries SET last_percent=?,completed=?,

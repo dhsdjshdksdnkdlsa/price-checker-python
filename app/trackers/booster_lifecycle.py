@@ -1,11 +1,11 @@
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from app.storage.campaigns import CampaignStore
 from app.storage.deliveries import DeliveryStore
-from app.trackers.booster import BoosterCampaign, RewardGroup
+from app.trackers.booster import BoosterCampaign
 from app.trackers.rendering import render_booster_live_notification
 
 logger = logging.getLogger(__name__)
@@ -18,16 +18,21 @@ def _decimal(value):
 
 def _to_payload(campaign: BoosterCampaign) -> dict:
     return {
-        "name": campaign.name, "reward_pool_display": campaign.reward_pool,
-        "alpha_points": campaign.alpha_points, "cost": campaign.cost,
-        "tasks": campaign.tasks, "starts_utc": campaign.starts_utc,
-        "ends_utc": campaign.ends_utc, "url": campaign.url,
+        "name": campaign.name,
+        "reward_pool_display": campaign.reward_pool,
+        "alpha_points": campaign.alpha_points,
+        "cost": campaign.cost,
+        "tasks": campaign.tasks,
+        "starts_utc": campaign.starts_utc,
+        "ends_utc": campaign.ends_utc,
+        "url": campaign.url,
         "usdc_usd": _decimal(campaign.usdc_usd),
         "reward_groups": [
             {
                 "task_names": group.task_names,
                 "reward_pool": _decimal(group.reward_pool),
-                "slots": group.slots, "reward_currency": group.reward_currency,
+                "slots": group.slots,
+                "reward_currency": group.reward_currency,
                 "winner_count": group.winner_count,
                 "random_winners": group.random_winners,
             }
@@ -38,11 +43,18 @@ def _to_payload(campaign: BoosterCampaign) -> dict:
 
 def _verified(campaign: BoosterCampaign) -> bool:
     required = (
-        campaign.name, campaign.reward_pool, campaign.alpha_points, campaign.cost,
-        campaign.starts_utc, campaign.ends_utc, campaign.url,
+        campaign.name,
+        campaign.reward_pool,
+        campaign.alpha_points,
+        campaign.cost,
+        campaign.starts_utc,
+        campaign.ends_utc,
+        campaign.url,
     )
-    if any(value is None or str(value).strip().upper() in {"", "N/A", "TBA", "UNKNOWN"}
-           for value in required):
+    if any(
+        value is None or str(value).strip().upper() in {"", "N/A", "TBA", "UNKNOWN"}
+        for value in required
+    ):
         return False
     if not campaign.url.startswith(("https://", "http://")):
         return False
@@ -53,9 +65,9 @@ def _verified(campaign: BoosterCampaign) -> bool:
         start = datetime.fromisoformat(campaign.starts_utc.replace("Z", "+00:00"))
         end = datetime.fromisoformat(campaign.ends_utc.replace("Z", "+00:00"))
         if start.tzinfo is None:
-            start = start.replace(tzinfo=timezone.utc)
+            start = start.replace(tzinfo=UTC)
         if end.tzinfo is None:
-            end = end.replace(tzinfo=timezone.utc)
+            end = end.replace(tzinfo=UTC)
         if total_pool <= 0 or points < 0 or cost < 0 or end <= start:
             return False
     except (ValueError, TypeError, ArithmeticError):
@@ -65,8 +77,11 @@ def _verified(campaign: BoosterCampaign) -> bool:
     for group in campaign.reward_groups:
         winners = group.winner_count if group.winner_count is not None else group.slots
         if (
-            not group.task_names or group.reward_pool is None
-            or group.reward_pool <= 0 or winners is None or winners <= 0
+            not group.task_names
+            or group.reward_pool is None
+            or group.reward_pool <= 0
+            or winners is None
+            or winners <= 0
         ):
             return False
         if group.slots is not None and group.slots <= 0:
@@ -89,8 +104,9 @@ class BoosterLifecycle:
     async def initialize(self) -> None:
         await self.deliveries.initialize()
 
-    async def ingest(self, campaign_id: str, campaign: BoosterCampaign,
-                     status: str, notify: bool = True) -> bool:
+    async def ingest(
+        self, campaign_id: str, campaign: BoosterCampaign, status: str, notify: bool = True
+    ) -> bool:
         if status not in {"upcoming", "active", "ended"}:
             raise ValueError("Booster status must be upcoming, active or ended")
         verified = _verified(campaign)
@@ -110,7 +126,9 @@ class BoosterLifecycle:
                 continue
             try:
                 sent = await self.bot.send_message(
-                    chat_id=chat_id, text=message, parse_mode="HTML",
+                    chat_id=chat_id,
+                    text=message,
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                 )
                 await self.deliveries.save(

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
 
@@ -32,17 +32,14 @@ def change(value: object) -> str:
     return f"{arrow} {number:+.2f}%"
 
 
-from datetime import datetime, timezone
-
-
 def utc_time(value: str | None, detailed: bool = False) -> str:
     if not value:
         return "N/A"
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        parsed = parsed.astimezone(timezone.utc)
+            parsed = parsed.replace(tzinfo=UTC)
+        parsed = parsed.astimezone(UTC)
         pattern = "%Y-%m-%d %H:%M:%S UTC" if detailed else "%d %b %Y · %H:%M UTC"
         return parsed.strftime(pattern)
     except ValueError:

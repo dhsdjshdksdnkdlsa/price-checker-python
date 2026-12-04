@@ -1,5 +1,6 @@
 from app.trackers.binance_alpha_airdrop_source import (
-    campaign_status, parse_alpha_airdrop_article,
+    campaign_status,
+    parse_alpha_airdrop_article,
 )
 
 
@@ -39,6 +40,4 @@ def test_alpha_article_parser_does_not_fill_missing_fields() -> None:
 
 
 def test_parser_ignores_non_airdrop_articles() -> None:
-    assert parse_alpha_airdrop_article(
-        "New Binance Alpha Listing", "<p>Token: SAMPLE</p>"
-    ) is None
+    assert parse_alpha_airdrop_article("New Binance Alpha Listing", "<p>Token: SAMPLE</p>") is None

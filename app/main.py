@@ -1,21 +1,22 @@
 import logging
+
 from telegram import Update
 from telegram.ext import Application
 
+from app.alerts.monitor import watch_price_alerts
+from app.blockchain.address_scanner import BscAddressScanner
+from app.bot.commands import register_handlers
 from app.config import get_settings
 from app.logging_config import configure_logging
+from app.markets.service import MarketService
 from app.storage.database import Database
-from app.bot.commands import register_handlers
-from app.trackers.manager import TrackerManager
-from app.trackers.binance_announcements import BinanceAnnouncementScanner
-from app.trackers.okx_announcements import OKXAnnouncementScanner
-from app.trackers.pancakeswap_frontend import PancakeSwapFrontendMonitor
 from app.trackers.alpha_airdrop_lifecycle import AlphaAirdropLifecycle
 from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
+from app.trackers.binance_announcements import BinanceAnnouncementScanner
 from app.trackers.booster_lifecycle import BoosterLifecycle
-from app.blockchain.address_scanner import BscAddressScanner
-from app.markets.service import MarketService
-from app.alerts.monitor import watch_price_alerts
+from app.trackers.manager import TrackerManager
+from app.trackers.okx_announcements import OKXAnnouncementScanner
+from app.trackers.pancakeswap_frontend import PancakeSwapFrontendMonitor
 
 logger = logging.getLogger(__name__)
 
@@ -40,15 +41,16 @@ async def post_init(application: Application) -> None:
     manager: TrackerManager = application.bot_data["tracker_manager"]
     manager.register(
         "price-alerts",
-        lambda: watch_price_alerts(
-            application.bot, database, market_service, interval_seconds=15
-        ),
+        lambda: watch_price_alerts(application.bot, database, market_service, interval_seconds=15),
     )
     manager.register(
         "binance-announcements",
         BinanceAnnouncementScanner(
-            application.bot, database, alpha_lifecycle=airdrop_lifecycle,
-            booster_lifecycle=booster_lifecycle, market_service=market_service
+            application.bot,
+            database,
+            alpha_lifecycle=airdrop_lifecycle,
+            booster_lifecycle=booster_lifecycle,
+            market_service=market_service,
         ).run,
     )
     manager.register(
@@ -58,8 +60,11 @@ async def post_init(application: Application) -> None:
     manager.register(
         "bsc-address-history",
         BscAddressScanner(
-            database, settings.bsc_rpc_url, settings.bscscan_api_key,
-            bot=application.bot, market_service=market_service,
+            database,
+            settings.bsc_rpc_url,
+            settings.bscscan_api_key,
+            bot=application.bot,
+            market_service=market_service,
             ws_url=settings.bsc_wss_url,
         ).run,
     )
@@ -70,9 +75,7 @@ async def post_init(application: Application) -> None:
         ).run,
     )
     manager.register("alpha-airdrop-reminders", airdrop_lifecycle.run_reminder_loop)
-    manager.register(
-        "alpha-airdrop-claim-progress", airdrop_lifecycle.run_claim_progress_loop
-    )
+    manager.register("alpha-airdrop-claim-progress", airdrop_lifecycle.run_claim_progress_loop)
     await manager.start()
     logger.info("Application startup completed")
 
@@ -88,11 +91,7 @@ async def post_shutdown(application: Application) -> None:
 
 def build_application(token: str) -> Application:
     application = (
-        Application.builder()
-        .token(token)
-        .post_init(post_init)
-        .post_shutdown(post_shutdown)
-        .build()
+        Application.builder().token(token).post_init(post_init).post_shutdown(post_shutdown).build()
     )
     register_handlers(application)
     return application
@@ -114,7 +113,9 @@ def main() -> None:
     logger.info("Starting Price Checker Python bot")
     application.run_polling(
         allowed_updates=[
-            Update.MESSAGE, Update.CALLBACK_QUERY,
-            Update.MY_CHAT_MEMBER, Update.CHAT_MEMBER,
+            Update.MESSAGE,
+            Update.CALLBACK_QUERY,
+            Update.MY_CHAT_MEMBER,
+            Update.CHAT_MEMBER,
         ]
     )

@@ -1,13 +1,16 @@
 import asyncio
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from app.storage.deliveries import DeliveryStore
 from app.storage.campaigns import CampaignStore
+from app.storage.deliveries import DeliveryStore
 from app.trackers.alpha_airdrop import (
-    AlphaAirdrop, render_completion, render_detection,
-    render_points_reduced, render_reminder,
+    AlphaAirdrop,
+    render_completion,
+    render_detection,
+    render_points_reduced,
+    render_reminder,
 )
 
 logger = logging.getLogger(__name__)
@@ -20,7 +23,7 @@ def _parse_utc(value: str | None) -> datetime | None:
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
     except ValueError:
         return None
 
@@ -35,20 +38,26 @@ class AlphaAirdropLifecycle:
     async def initialize(self) -> None:
         await self.deliveries.initialize()
 
-    async def ingest(self, campaign_id: str, item: AlphaAirdrop,
-                     status: str = "active", notify: bool = True) -> bool:
+    async def ingest(
+        self, campaign_id: str, item: AlphaAirdrop, status: str = "active", notify: bool = True
+    ) -> bool:
         ready = item.ready_for_announcement()
         previous_record = await self.campaigns.get(TRACKER, campaign_id)
         previous = (
             previous_record.get("payload")
-            if previous_record and previous_record.get("verified") else None
+            if previous_record and previous_record.get("verified")
+            else None
         )
         payload = {
             "campaign_id": campaign_id,
-            "token": item.token, "network": item.network,
-            "required_points": item.required_points, "cost": item.cost,
-            "campaign_type": item.campaign_type, "total_slots": item.total_slots,
-            "start_utc": item.start_utc, "contract": item.contract,
+            "token": item.token,
+            "network": item.network,
+            "required_points": item.required_points,
+            "cost": item.cost,
+            "campaign_type": item.campaign_type,
+            "total_slots": item.total_slots,
+            "start_utc": item.start_utc,
+            "contract": item.contract,
             "claimed_percent": item.claimed_percent,
         }
         await self.database.save_campaign(
@@ -80,8 +89,10 @@ class AlphaAirdropLifecycle:
             if new_points and old_points and new_points < old_points:
                 reduction = old_points - new_points
                 notice = render_points_reduced(
-                    item, reduction, new_points,
-                    datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+                    item,
+                    reduction,
+                    new_points,
+                    datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
                 )
                 for chat_id in await self.database.get_subscribers():
                     key = f"alpha-points:{campaign_id}:{new_points}:{chat_id}"
@@ -106,18 +117,30 @@ class AlphaAirdropLifecycle:
         return True
 
     async def check_reminders(self, now: datetime | None = None) -> None:
-        current = now or datetime.now(timezone.utc)
+        current = now or datetime.now(UTC)
         for record in await self.campaigns.list_verified(TRACKER, ("upcoming", "active")):
             payload = record["payload"]
             payload["campaign_id"] = record["campaign_id"]
-            item = AlphaAirdrop(**{
-                key: payload.get(key) for key in (
-                    "token", "network", "required_points", "cost", "campaign_type",
-                    "total_slots", "start_utc", "contract", "claimed_percent",
-                )
-            })
+            item = AlphaAirdrop(
+                **{
+                    key: payload.get(key)
+                    for key in (
+                        "token",
+                        "network",
+                        "required_points",
+                        "cost",
+                        "campaign_type",
+                        "total_slots",
+                        "start_utc",
+                        "contract",
+                        "claimed_percent",
+                    )
+                }
+            )
             start = _parse_utc(item.start_utc)
-            if start is None or not timedelta(minutes=4, seconds=30) <= start-current <= timedelta(minutes=5):
+            if start is None or not timedelta(
+                minutes=4, seconds=30
+            ) <= start - current <= timedelta(minutes=5):
                 continue
             for chat_id in await self.database.get_subscribers():
                 delivery = await self.deliveries.get(
@@ -126,12 +149,14 @@ class AlphaAirdropLifecycle:
                 if delivery is not None:
                     continue
                 try:
-                    sent = await self.bot.send_message(
-                        chat_id=chat_id, text=render_reminder(item)
-                    )
+                    sent = await self.bot.send_message(chat_id=chat_id, text=render_reminder(item))
                     await self.deliveries.save(
-                        TRACKER, payload["campaign_id"], chat_id, sent.message_id,
-                        "reminder", item.claimed_percent or 0,
+                        TRACKER,
+                        payload["campaign_id"],
+                        chat_id,
+                        sent.message_id,
+                        "reminder",
+                        item.claimed_percent or 0,
                     )
                 except Exception:
                     logger.exception("Alpha airdrop reminder send failed")
@@ -151,23 +176,29 @@ class AlphaAirdropLifecycle:
                     return
             except (TypeError, ValueError):
                 pass
-        item = AlphaAirdrop(**{
-            key: payload.get(key) for key in (
-                "token", "network", "required_points", "cost", "campaign_type",
-                "total_slots", "start_utc", "contract",
-            )
-        }, claimed_percent=percent)
+        item = AlphaAirdrop(
+            **{
+                key: payload.get(key)
+                for key in (
+                    "token",
+                    "network",
+                    "required_points",
+                    "cost",
+                    "campaign_type",
+                    "total_slots",
+                    "start_utc",
+                    "contract",
+                )
+            },
+            claimed_percent=percent,
+        )
         completed = percent >= 100
         payload["claimed_percent"] = percent
-        await self.database.save_campaign(
-            TRACKER, campaign_id, "active", True, payload
-        )
+        await self.database.save_campaign(TRACKER, campaign_id, "active", True, payload)
         message = render_completion(item) if completed else render_reminder(item)
         delivery_failed = False
         for chat_id in await self.database.get_subscribers():
-            delivery = await self.deliveries.get(
-                TRACKER, campaign_id, chat_id, "reminder"
-            )
+            delivery = await self.deliveries.get(TRACKER, campaign_id, chat_id, "reminder")
             if delivery is None:
                 completion_delivery = await self.deliveries.get(
                     TRACKER, campaign_id, chat_id, "completion"
@@ -178,8 +209,13 @@ class AlphaAirdropLifecycle:
                             chat_id=chat_id, text=render_completion(item)
                         )
                         await self.deliveries.save(
-                            TRACKER, campaign_id, chat_id, sent.message_id, "completion",
-                            percent, True,
+                            TRACKER,
+                            campaign_id,
+                            chat_id,
+                            sent.message_id,
+                            "completion",
+                            percent,
+                            True,
                         )
                     except Exception:
                         delivery_failed = True
@@ -188,7 +224,8 @@ class AlphaAirdropLifecycle:
             if delivery.get("completed"):
                 continue
             if (
-                not completed and delivery.get("last_percent") is not None
+                not completed
+                and delivery.get("last_percent") is not None
                 and percent == delivery["last_percent"]
             ):
                 continue
@@ -201,24 +238,29 @@ class AlphaAirdropLifecycle:
                 )
             except Exception:
                 logger.exception("Alpha claim progress edit failed for %s", campaign_id)
-                if completed and await self.deliveries.get(
-                    TRACKER, campaign_id, chat_id, "completion"
-                ) is None:
+                if (
+                    completed
+                    and await self.deliveries.get(TRACKER, campaign_id, chat_id, "completion")
+                    is None
+                ):
                     try:
                         sent = await self.bot.send_message(
                             chat_id=chat_id, text=render_completion(item)
                         )
                         await self.deliveries.save(
-                            TRACKER, campaign_id, chat_id, sent.message_id, "completion",
-                            percent, True,
+                            TRACKER,
+                            campaign_id,
+                            chat_id,
+                            sent.message_id,
+                            "completion",
+                            percent,
+                            True,
                         )
                     except Exception:
                         delivery_failed = True
                         logger.exception("Alpha airdrop completion fallback failed")
         if completed and not delivery_failed:
-            await self.database.save_campaign(
-                TRACKER, campaign_id, "ended", True, payload
-            )
+            await self.database.save_campaign(TRACKER, campaign_id, "ended", True, payload)
 
     async def refresh_claim_progress(self) -> None:
         records = await self.campaigns.list_verified(TRACKER, ("active",))

@@ -1,5 +1,5 @@
-from app.services.http import HttpClient
 from app.markets.models import MarketSnapshot
+from app.services.http import HttpClient
 
 
 class BinanceFuturesProvider:
@@ -21,13 +21,16 @@ class BinanceFuturesProvider:
             candle = candles[-1]
             price, open_price = float(ticker["lastPrice"]), float(candle[1])
             return MarketSnapshot(
-                symbol=symbol.upper(), price=price,
+                symbol=symbol.upper(),
+                price=price,
                 volume_24h=float(ticker["quoteVolume"]),
-                volume_1h=float(candle[7]), high_24h=float(ticker["highPrice"]),
+                volume_1h=float(candle[7]),
+                high_24h=float(ticker["highPrice"]),
                 low_24h=float(ticker["lowPrice"]),
                 change_24h=float(ticker["priceChangePercent"]),
-                change_1h=((price-open_price)/open_price*100) if open_price else None,
-                source="Binance USDⓈ-M Perpetual", market_type="perpetual",
+                change_1h=((price - open_price) / open_price * 100) if open_price else None,
+                source="Binance USDⓈ-M Perpetual",
+                market_type="perpetual",
             )
         except (KeyError, IndexError, TypeError, ValueError):
             return None

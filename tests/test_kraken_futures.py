@@ -8,8 +8,11 @@ class FakeHttp:
         return {
             "tickers": [
                 {
-                    "symbol": "PF_XBTUSD", "last": "95000",
-                    "vol24h": "12", "high": "96000", "low": "93000",
+                    "symbol": "PF_XBTUSD",
+                    "last": "95000",
+                    "vol24h": "12",
+                    "high": "96000",
+                    "low": "93000",
                     "change24h": "1.5",
                 }
             ]

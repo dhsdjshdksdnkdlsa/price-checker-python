@@ -1,36 +1,93 @@
 import json
 import re
-from urllib.parse import urlparse
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
+from urllib.parse import urlparse
 
-from app.trackers.binance_wallet import WalletCampaign, ALLOWED_CAMPAIGN_TYPES
 from app.trackers.alpha_tge import TGE
+from app.trackers.binance_wallet import ALLOWED_CAMPAIGN_TYPES, WalletCampaign
 
 ALIASES = {
     "campaign_id": ("campaignId", "campaign_id", "projectId", "id", "slug"),
     "name": ("campaignName", "projectName", "name", "title"),
     "campaign_type": ("campaignType", "saleType", "type", "category"),
-    "tge_mode": ("tgeType", "allocationType", "saleMode", "subscriptionType", "allocationMode", "type", "saleType"),
+    "tge_mode": (
+        "tgeType",
+        "allocationType",
+        "saleMode",
+        "subscriptionType",
+        "allocationMode",
+        "type",
+        "saleType",
+    ),
     "token": ("tokenSymbol", "symbol", "assetSymbol", "token"),
     "contract": ("tokenAddress", "contractAddress", "tokenContract", "address"),
-    "allocation": ("totalAllocation", "allocation", "offering", "totalTokens",
-                   "totalTokenAmount", "offeringAmount"),
-    "price": ("tokenPrice", "pricePerToken", "price", "salePrice",
-              "priceInBnb", "salePriceBnb", "priceBnb"),
-    "target_raise": ("targetRaise", "targetRaised", "hardCap", "targetAmount",
-                     "targetRaiseBnb", "targetRaiseAmount"),
-    "raised": ("totalRaised", "raised", "totalSubscribed", "raisedAmount",
-               "totalRaisedBnb", "raisedAmountBnb"),
-    "user_cap": ("userCap", "maxAllocation", "maxSubscription", "perUserCap",
-                 "maxPerUser", "maxUserContribution", "maxPerWallet"),
-    "points": ("requiredPoints", "alphaPoints", "pointsRequirement",
-               "requiredAlphaPoints", "alphaPointsRequired"),
+    "allocation": (
+        "totalAllocation",
+        "allocation",
+        "offering",
+        "totalTokens",
+        "totalTokenAmount",
+        "offeringAmount",
+    ),
+    "price": (
+        "tokenPrice",
+        "pricePerToken",
+        "price",
+        "salePrice",
+        "priceInBnb",
+        "salePriceBnb",
+        "priceBnb",
+    ),
+    "target_raise": (
+        "targetRaise",
+        "targetRaised",
+        "hardCap",
+        "targetAmount",
+        "targetRaiseBnb",
+        "targetRaiseAmount",
+    ),
+    "raised": (
+        "totalRaised",
+        "raised",
+        "totalSubscribed",
+        "raisedAmount",
+        "totalRaisedBnb",
+        "raisedAmountBnb",
+    ),
+    "user_cap": (
+        "userCap",
+        "maxAllocation",
+        "maxSubscription",
+        "perUserCap",
+        "maxPerUser",
+        "maxUserContribution",
+        "maxPerWallet",
+    ),
+    "points": (
+        "requiredPoints",
+        "alphaPoints",
+        "pointsRequirement",
+        "requiredAlphaPoints",
+        "alphaPointsRequired",
+    ),
     "cost": ("cost", "fee", "subscriptionCost", "costBnb"),
-    "slots": ("totalSlots", "availableSlots", "slots", "quota",
-              "totalSlot", "totalQuota", "availableQuota"),
-    "participants": ("totalParticipants", "participants", "joinedUsers", "totalJoined",
-                     "participantCount"),
+    "slots": (
+        "totalSlots",
+        "availableSlots",
+        "slots",
+        "quota",
+        "totalSlot",
+        "totalQuota",
+        "availableQuota",
+    ),
+    "participants": (
+        "totalParticipants",
+        "participants",
+        "joinedUsers",
+        "totalJoined",
+        "participantCount",
+    ),
     "start": ("startTime", "startAt", "startTimestamp", "startDate"),
     "end": ("endTime", "endAt", "endTimestamp", "endDate"),
     "url": ("campaignUrl", "detailUrl", "url", "link"),
@@ -63,11 +120,11 @@ def _time(value) -> str | None:
             stamp = float(value)
             if stamp > 10**12:
                 stamp /= 1000
-            return datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+            return datetime.fromtimestamp(stamp, UTC).isoformat()
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc).isoformat()
+            parsed = parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(UTC).isoformat()
     except (ValueError, TypeError, OSError):
         return None
 
@@ -78,7 +135,7 @@ def _status(value: object, start: str | None, end: str | None) -> str:
         return "ended"
     if any(word in text for word in ("live", "active", "started", "ongoing")):
         return "active"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     start_dt = datetime.fromisoformat(start) if start else None
     end_dt = datetime.fromisoformat(end) if end else None
     if end_dt and now >= end_dt:
@@ -115,18 +172,19 @@ def _verified_wallet_campaign(campaign: WalletCampaign, tge_mode: str) -> bool:
     if not campaign.url or not campaign.url.startswith(("https://", "http://")):
         return False
     numeric = (
-        _decimal(campaign.allocation), _decimal(campaign.price),
-        _decimal(campaign.target_raise), _decimal(campaign.user_cap),
-        _decimal(campaign.points), _decimal(campaign.cost),
+        _decimal(campaign.allocation),
+        _decimal(campaign.price),
+        _decimal(campaign.target_raise),
+        _decimal(campaign.user_cap),
+        _decimal(campaign.points),
+        _decimal(campaign.cost),
     )
     if any(value is None for value in numeric):
         return False
     allocation, price, target, cap, points, cost = numeric
     if min(allocation, price, target, cap) <= 0 or points < 0 or cost < 0:
         return False
-    if tge_mode != "OVERSUBSCRIBED" and (
-        campaign.slots is None or campaign.slots <= 0
-    ):
+    if tge_mode != "OVERSUBSCRIBED" and (campaign.slots is None or campaign.slots <= 0):
         return False
     start = _time(campaign.start_utc)
     end = _time(campaign.end_utc)
@@ -147,8 +205,9 @@ class BinanceWalletCampaignParser:
         self._bnb_price: Decimal | None = None
         self._bnb_price_checked_at = 0.0
 
-    async def process_response(self, response_url: str, page_url: str,
-                               payload: object, notify: bool = True) -> int:
+    async def process_response(
+        self, response_url: str, page_url: str, payload: object, notify: bool = True
+    ) -> int:
         saved = 0
         processed_ids: set[str] = set()
         for row in _walk(payload):
@@ -184,8 +243,11 @@ class BinanceWalletCampaignParser:
             ):
                 campaign_type_raw = "PRE-ACCESS"
             campaign_type = next(
-                (allowed for allowed in ALLOWED_CAMPAIGN_TYPES
-                 if allowed == campaign_type_raw or allowed in campaign_type_raw),
+                (
+                    allowed
+                    for allowed in ALLOWED_CAMPAIGN_TYPES
+                    if allowed == campaign_type_raw or allowed in campaign_type_raw
+                ),
                 None,
             )
             if campaign_type is None:
@@ -203,14 +265,17 @@ class BinanceWalletCampaignParser:
                 contract=str(values["contract"]) if values["contract"] is not None else None,
                 allocation=str(values["allocation"]) if values["allocation"] is not None else None,
                 price=str(values["price"]) if values["price"] is not None else None,
-                target_raise=str(values["target_raise"]) if values["target_raise"] is not None else None,
+                target_raise=str(values["target_raise"])
+                if values["target_raise"] is not None
+                else None,
                 user_cap=str(values["user_cap"]) if values["user_cap"] is not None else None,
                 points=str(values["points"]) if values["points"] is not None else None,
                 cost=str(values["cost"]) if values["cost"] is not None else None,
                 slots=_integer(values["slots"]),
                 participants=_integer(values["participants"]),
                 raised=str(values["raised"]) if values["raised"] is not None else None,
-                start_utc=start, end_utc=end,
+                start_utc=start,
+                end_utc=end,
                 url=str(values["url"] or page_url),
             )
             tge_mode = str(values["tge_mode"] or "").upper().replace("_", " ")
@@ -221,19 +286,30 @@ class BinanceWalletCampaignParser:
             verified = _verified_wallet_campaign(campaign, tge_mode)
             status = _status(row.get("status"), start, end)
             data = {
-                "name": campaign.name, "campaign_type": campaign.campaign_type,
-                "token": campaign.token, "contract": campaign.contract,
-                "allocation": campaign.allocation, "price": campaign.price,
-                "target_raise": campaign.target_raise, "user_cap": campaign.user_cap,
-                "points": campaign.points, "cost": campaign.cost,
-                "slots": campaign.slots, "participants": campaign.participants,
-                "raised": campaign.raised, "start_utc": campaign.start_utc,
-                "end_utc": campaign.end_utc, "url": campaign.url,
+                "name": campaign.name,
+                "campaign_type": campaign.campaign_type,
+                "token": campaign.token,
+                "contract": campaign.contract,
+                "allocation": campaign.allocation,
+                "price": campaign.price,
+                "target_raise": campaign.target_raise,
+                "user_cap": campaign.user_cap,
+                "points": campaign.points,
+                "cost": campaign.cost,
+                "slots": campaign.slots,
+                "participants": campaign.participants,
+                "raised": campaign.raised,
+                "start_utc": campaign.start_utc,
+                "end_utc": campaign.end_utc,
+                "url": campaign.url,
                 "source_url": response_url,
             }
             await self.database.save_campaign(
-                "binance_wallet", campaign_id, status if verified else "pending",
-                verified, data,
+                "binance_wallet",
+                campaign_id,
+                status if verified else "pending",
+                verified,
+                data,
             )
             saved += 1
 
@@ -245,6 +321,7 @@ class BinanceWalletCampaignParser:
                 if tge_mode not in {"FSFC", "OVERSUBSCRIBED"}:
                     continue
                 import asyncio
+
                 now = asyncio.get_running_loop().time()
                 if self._bnb_price is None or now - self._bnb_price_checked_at >= 30:
                     bnb_snapshot = await self.market_service.spot("BNB")
@@ -261,7 +338,8 @@ class BinanceWalletCampaignParser:
                     bnb_usd=self._bnb_price,
                     participants=_integer(values["participants"]),
                     slots=_integer(values["slots"]),
-                    start_utc=campaign.start_utc, end_utc=campaign.end_utc,
+                    start_utc=campaign.start_utc,
+                    end_utc=campaign.end_utc,
                     campaign_type="Oversubscribed" if tge_mode == "OVERSUBSCRIBED" else "FSFC",
                     required_points=_integer(campaign.points),
                     cost=_decimal(values["cost"]),
