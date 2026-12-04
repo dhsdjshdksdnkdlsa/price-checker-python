@@ -5,7 +5,9 @@ from app.markets.binance import BinanceSpotProvider
 from app.markets.binance_alpha import BinanceAlphaProvider
 from app.markets.binance_futures import BinanceFuturesProvider
 from app.markets.okx import OKXSpotProvider
+from app.markets.bitget import BitgetSpotProvider
 from app.markets.bybit import BybitSpotProvider
+from app.markets.mexc import MEXCSpotProvider
 from app.markets.gateio import GateIOSpotProvider
 from app.markets.kucoin import KuCoinSpotProvider
 from app.services.http import HttpClient
@@ -22,7 +24,9 @@ class MarketService:
         self.providers = [
             BinanceSpotProvider(self.http),
             OKXSpotProvider(self.http),
+            BitgetSpotProvider(self.http),
             BybitSpotProvider(self.http),
+            MEXCSpotProvider(self.http),
             GateIOSpotProvider(self.http),
             KuCoinSpotProvider(self.http),
         ]
@@ -46,8 +50,7 @@ class MarketService:
             if snapshot is not None:
                 return await self._add_global_rank(snapshot)
         try:
-            snapshot = await self.coingecko.lookup(symbol)
-            return snapshot
+            return await self.coingecko.lookup(symbol)
         except Exception:
             logger.exception("CoinGecko fallback failed for %s", symbol)
             return None
