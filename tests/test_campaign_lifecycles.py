@@ -6,9 +6,9 @@ import pytest
 from app.storage.database import Database
 from app.trackers.alpha_tge import TGE
 from app.trackers.alpha_tge_lifecycle import AlphaTgeLifecycle
-from app.trackers.rendering import render_tge_ended, render_tge_started
 from app.trackers.booster import BoosterCampaign, RewardGroup
 from app.trackers.booster_lifecycle import BoosterLifecycle
+from app.trackers.rendering import render_tge_ended, render_tge_started
 
 
 class FakeBot:
@@ -112,7 +112,6 @@ async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> 
 
     await lifecycle.ingest("booster-1", campaign, "active")
     assert len(bot.sent) == 1
-
 
 
 def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:

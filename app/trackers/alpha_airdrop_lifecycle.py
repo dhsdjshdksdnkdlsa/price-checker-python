@@ -73,7 +73,9 @@ class AlphaAirdropLifecycle:
                         continue
                     try:
                         sent = await self.bot.send_message(chat_id=chat_id, text=message)
-                        await self.deliveries.save(TRACKER, campaign_id, chat_id, sent.message_id, "postponed")
+                        await self.deliveries.save(
+                            TRACKER, campaign_id, chat_id, sent.message_id, "postponed"
+                        )
                     except Exception:
                         logger.exception("Alpha airdrop postponed notice failed")
             return True
@@ -91,7 +93,9 @@ class AlphaAirdropLifecycle:
                     continue
                 try:
                     sent = await self.bot.send_message(chat_id=chat_id, text=message)
-                    await self.deliveries.save(TRACKER, campaign_id, chat_id, sent.message_id, "postponed_time")
+                    await self.deliveries.save(
+                        TRACKER, campaign_id, chat_id, sent.message_id, "postponed_time"
+                    )
                 except Exception:
                     logger.exception("Alpha postponed start-time update failed")
             return True

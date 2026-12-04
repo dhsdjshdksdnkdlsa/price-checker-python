@@ -112,7 +112,9 @@ def parse_alpha_airdrop_article(
         r"[^\n|]{8,60}",
     )
     parsed_start = _start_time(start_raw)
-    postponed = bool(re.search(r"\b(postponed|delayed|rescheduled)\b", title + " " + text, re.IGNORECASE))
+    postponed = bool(
+        re.search(r"\b(postponed|delayed|rescheduled)\b", title + " " + text, re.IGNORECASE)
+    )
     end_raw = _field(text, ("Airdrop End", "Claim End", "End Time"), r"[^\n|]{8,60}")
     parsed_end = _start_time(end_raw)
     contract_match = re.search(

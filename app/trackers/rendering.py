@@ -15,14 +15,18 @@ def _fmt(value: Decimal | int | float | None, places: int = 8) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-
 def _token_total(value: Decimal | None) -> str:
     if value is None:
         return "N/A"
-    for threshold, suffix in ((Decimal("1000000000"), "B"), (Decimal("1000000"), "M"), (Decimal("1000"), "K")):
+    for threshold, suffix in (
+        (Decimal("1000000000"), "B"),
+        (Decimal("1000000"), "M"),
+        (Decimal("1000"), "K"),
+    ):
         if abs(value) >= threshold:
             return f"{_fmt(value / threshold, 2)}{suffix}"
     return _fmt(value, 0)
+
 
 def _usd(bnb_amount: Decimal | None, bnb_usd: Decimal | None) -> str:
     if bnb_amount is None or bnb_usd is None:
@@ -194,7 +198,13 @@ def render_tge_ended(tge: TGE) -> str:
                 "",
             ]
     bnb_price_usd = _usd(Decimal("1"), tge.bnb_usd)
-    lines += [f"💹 BNB Price: {bnb_price_usd}", "", "━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {utc_time(tge.end_utc)}"]
+    lines += [
+        f"💹 BNB Price: {bnb_price_usd}",
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "",
+        f"🏁 End Time: {utc_time(tge.end_utc)}",
+    ]
     return "\n".join(lines)
 
 
