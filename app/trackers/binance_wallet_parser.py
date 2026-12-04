@@ -93,6 +93,10 @@ class BinanceWalletCampaignParser:
             campaign_type_raw = str(values["campaign_type"] or "").upper().replace("_", "-")
             if "PREACCESS" in campaign_type_raw or "PRE-ACCESS" in campaign_type_raw:
                 campaign_type_raw = "PRE-ACCESS"
+            elif "PRIMESALE" in campaign_type_raw:
+                campaign_type_raw = "PRIME SALE"
+            elif "PRETGE" in campaign_type_raw:
+                campaign_type_raw = "PRE-TGE"
             if not campaign_type_raw and (
                 "pre-access" in page_path or "preaccess" in page_path
             ):
