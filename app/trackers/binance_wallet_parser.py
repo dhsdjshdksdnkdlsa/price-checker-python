@@ -156,11 +156,15 @@ class BinanceWalletCampaignParser:
             page_path = page_url.lower()
             page_host = urlparse(page_url).netloc.lower()
             is_preaccess_portal = page_host == "pi.pancakeswap.finance"
+            # The Pre-Access portal can host unrelated sales. Accept a record only
+            # when its payload or route explicitly identifies Binance Wallet.
             associated = (
-                is_preaccess_portal
-                or "pre-access" in page_path or "preaccess" in page_path
-                or "binance wallet" in raw or "alpha points" in raw
+                "binance wallet" in raw
+                or "binancewallet" in raw
+                or "binance_wallet" in raw
                 or "trencher badge" in raw
+                or "/binance-wallet" in page_path
+                or "/binancewallet" in page_path
             )
             if not associated:
                 continue
