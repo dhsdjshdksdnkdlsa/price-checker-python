@@ -126,6 +126,13 @@ class BscAddressScanner:
         cursor, baseline_complete = await self.database.get_scanner_cursor(name)
         if not baseline_complete or cursor is None:
             latest = await self.rpc.get_latest_block()
+            if name in {"alpha_airdrop", "alpha_tge"}:
+                normal, token = await asyncio.gather(
+                    self.explorer.normal_transactions(address, 0),
+                    self.explorer.token_transfers(address, 0),
+                )
+                await self._store(name, address, "native_tx", normal)
+                await self._store(name, address, "token_transfer", token)
             await self.database.set_scanner_cursor(name, latest + 1, True)
             logger.info("Established BSC baseline for %s at block %d", name, latest)
             return
