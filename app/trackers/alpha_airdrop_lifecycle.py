@@ -116,7 +116,7 @@ class AlphaAirdropLifecycle:
                 )
             })
             start = _parse_utc(item.start_utc)
-            if start is None or not timedelta(0) <= start-current <= timedelta(minutes=5):
+            if start is None or not timedelta(minutes=4, seconds=30) <= start-current <= timedelta(minutes=5):
                 continue
             for chat_id in await self.database.get_subscribers():
                 delivery = await self.deliveries.get(
