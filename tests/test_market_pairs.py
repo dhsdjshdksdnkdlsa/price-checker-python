@@ -14,6 +14,13 @@ def test_explicit_quote_formats_are_accepted() -> None:
     assert split_pair("BTC_USDC") == ("BTC", "USDC")
 
 
+def test_concatenated_exchange_symbols_detect_quote_asset() -> None:
+    assert split_pair("USDCUSDT") == ("USDC", "USDT")
+    assert split_pair("ZECUSDC") == ("ZEC", "USDC")
+    assert split_pair("XRPUSDC") == ("XRP", "USDC")
+    assert split_pair("SOLUSD1") == ("SOL", "USD1")
+
+
 def test_invalid_pair_is_rejected() -> None:
     with pytest.raises(ValueError):
         split_pair("BTC/USDC/ETH")
