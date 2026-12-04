@@ -92,6 +92,18 @@ CREATE TABLE IF NOT EXISTS announcement_archive (
 );
 CREATE INDEX IF NOT EXISTS idx_announcement_archive_lookup
 ON announcement_archive(exchange, published_at DESC);
+CREATE TABLE IF NOT EXISTS market_listings (
+    exchange TEXT NOT NULL,
+    market_type TEXT NOT NULL DEFAULT 'spot',
+    symbol TEXT NOT NULL,
+    base_asset TEXT NOT NULL,
+    quote_asset TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(exchange, market_type, symbol)
+);
+CREATE INDEX IF NOT EXISTS idx_market_listings_pair
+ON market_listings(base_asset, quote_asset, market_type);
 """
 
 
@@ -261,3 +273,47 @@ class Database:
             )
             rows = await cursor.fetchall()
             return [json.loads(row["payload"]) for row in rows]
+
+    async def save_market_listings(
+        self, exchange: str, market_type: str, listings: list[dict]
+    ) -> int:
+        """Upsert a complete exchange snapshot without sending user notifications."""
+        values = [
+            (exchange.lower(), market_type, str(item["symbol"]).upper(),
+             str(item["base"]).upper(), str(item["quote"]).upper())
+            for item in listings
+            if item.get("symbol") and item.get("base") and item.get("quote")
+        ]
+        if not values:
+            return 0
+        async with await self.connect() as db:
+            before = db.total_changes
+            await db.executemany(
+                """INSERT INTO market_listings
+                   (exchange,market_type,symbol,base_asset,quote_asset)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(exchange,market_type,symbol) DO UPDATE SET
+                   base_asset=excluded.base_asset,quote_asset=excluded.quote_asset,
+                   last_seen_at=CURRENT_TIMESTAMP""",
+                values,
+            )
+            await db.commit()
+            return db.total_changes - before
+
+    async def find_market_listings(
+        self, base: str, quote: str, market_type: str = "spot"
+    ) -> list[dict]:
+        async with await self.connect() as db:
+            cursor = await db.execute(
+                """SELECT exchange,symbol,base_asset,quote_asset,first_seen_at,last_seen_at
+                   FROM market_listings
+                   WHERE base_asset=? AND quote_asset=? AND market_type=?
+                   ORDER BY CASE exchange
+                     WHEN 'binance' THEN 1 WHEN 'okx' THEN 2 WHEN 'bitget' THEN 3
+                     WHEN 'bybit' THEN 4 WHEN 'mexc' THEN 5 WHEN 'gateio' THEN 6
+                     WHEN 'kucoin' THEN 7 WHEN 'kraken' THEN 8 WHEN 'bingx' THEN 9
+                     WHEN 'coinbase' THEN 10 WHEN 'htx' THEN 11 WHEN 'upbit' THEN 12
+                     WHEN 'weex' THEN 13 WHEN 'binance_alpha' THEN 14 ELSE 99 END""",
+                (base.upper(), quote.upper(), market_type),
+            )
+            return [dict(row) for row in await cursor.fetchall()]
