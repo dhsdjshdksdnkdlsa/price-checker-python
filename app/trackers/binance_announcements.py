@@ -89,7 +89,7 @@ class BinanceAnnouncementScanner:
             if stamp > 10**12:
                 stamp //= 1000
             published = datetime.fromtimestamp(stamp, UTC).astimezone(PKT)
-            published_text = published.strftime("%Y-%m-%d %H:%M:%S PKT")
+            published_text = published.strftime("%Y-%m-%d %H:%M")
         except (TypeError, ValueError, OSError):
             published_text = "Time unavailable"
         lowered = title.lower()
@@ -238,8 +238,8 @@ class BinanceAnnouncementScanner:
                 code = str(row.get("code") or row.get("id"))
                 message = (
                     f"{announcement_heading(item)}\n\n"
-                    f"📌 {html.escape(item.title)}\n🕒 {item.published_at}\n\n"
-                    f'🔗 Event: <a href="{html.escape(item.url, quote=True)}">Open Event</a>'
+                    f"{html.escape(item.title)}\n\n🕒 {item.published_at}\n"
+                    f'<a href="{html.escape(item.url, quote=True)}">Open link</a>'
                 )
                 for chat_id in subscribers:
                     key = f"binance:{chat_id}:{code}"
