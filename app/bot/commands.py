@@ -200,6 +200,7 @@ async def _market_command(update: Update, context: ContextTypes.DEFAULT_TYPE, ki
         render_market(snapshot, quantity, include_rank=kind == "coin")
     )
 
+
 async def coin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await _market_command(update, context, "coin")
 
