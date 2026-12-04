@@ -21,7 +21,9 @@ def test_alpha_article_parser_extracts_all_required_verified_fields() -> None:
     assert item is not None
     assert item.ready_for_announcement()
     assert item.token == "SAMPLE"
+    assert item.network == "BNB Chain"
     assert item.required_points == "200"
+    assert item.cost == "10 USDT"
     assert item.total_slots == "100,000"
     assert item.start_utc == "2026-12-04T09:00:00+00:00"
     assert campaign_status(item) in {"upcoming", "active"}
