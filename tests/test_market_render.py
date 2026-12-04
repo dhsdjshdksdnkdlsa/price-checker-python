@@ -15,9 +15,23 @@ def test_market_message_shows_global_rank_quantity_and_ath_atl() -> None:
         change_1h=0.5,
         source="Binance",
     )
-    message = render_market(snapshot, 2)
+    message = render_market(snapshot, 2, include_rank=True)
     assert "BTC / USDT  Rank #1" in message
     assert "2 BTC : $200,000" in message
     assert "24h ATH: $101,000" in message
     assert "24h ATL: $99,000" in message
     assert "Source: Binance" in message
+
+
+
+def test_rank_is_hidden_for_alpha_and_prep_outputs() -> None:
+    snapshot = MarketSnapshot(
+        symbol="BTC",
+        price=100000,
+        rank=1,
+        source="Binance Alpha",
+    )
+    message = render_market(snapshot)
+    assert "BTC / USDT" in message
+    assert "Rank" not in message
+    assert "Global rank" not in message
