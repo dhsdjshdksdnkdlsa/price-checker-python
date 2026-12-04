@@ -130,7 +130,17 @@ class MarketService:
         snapshot = await self._priority_lookup(self.providers, symbol)
         if snapshot is not None:
             return snapshot
-        # If no spot exchange lists the pair, use one global provider as the
+        # Alpha assets are a final exchange source for USDT pairs only.
+        # Regular spot exchanges always retain priority over Binance Alpha.
+        from app.markets.pairs import split_pair
+
+        base, quote = split_pair(symbol)
+        if quote == "USDT":
+            snapshot = await self.alpha(base)
+            if snapshot is not None:
+                snapshot.quote_asset = "USDT"
+                return snapshot
+        # If no exchange lists the pair, use one global provider as the
         # complete fallback snapshot. Never merge its fields into an exchange.
         return await self._global_lookup(symbol)
 
