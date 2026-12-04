@@ -7,9 +7,10 @@ Independent Python 3.12 Telegram bot. This repository is separate from the exist
 ## Implemented modules
 
 - Telegram bot startup, /myid, /status, /setwelcome, calculator messages and automatic group/channel registration.
-- /coin spot market lookup with the configured priority: Binance Alpha, Binance, OKX, Bitget, Bybit, MEXC, Gate.io, KuCoin, Kraken, BingX, Coinbase, HTX, Upbit, WEEX, CoinGecko, CoinMarketCap and CoinPaprika.
+- /coin regular spot market lookup in this order: Binance, OKX, Bitget, Bybit, MEXC, Gate.io, KuCoin, Kraken, BingX, Coinbase, HTX, Upbit, WEEX, then CoinGecko, CoinMarketCap and CoinPaprika.
+- /alpha Binance Alpha-only market lookup; Alpha is never used as a fallback for /coin.
 - /alpha Binance Alpha-only market lookup and /prep perpetual futures lookup. Futures priority includes Binance, OKX, Bitget, Bybit, MEXC, Gate.io, KuCoin, Kraken and BingX.
-- Global market-rank enrichment, quantity calculations and persistent price alerts. Alerts check the nine configured exchanges concurrently.
+- Global market-rank enrichment, quantity calculations and persistent price alerts. Alerts check the nine configured regular spot exchanges concurrently.
 - Independent Binance and OKX announcement scanners, with five-second polling, per-chat deduplication and PKT timestamps.
 - Binance Alpha airdrop article extraction, strict required-field verification, five-minute reminders, editable aggregate claim progress and completion handling. Claim progress is derived from distinct outgoing token-transfer recipients; no individual claim alerts are sent.
 - Alpha TGE lifecycle, automatic allocation/refund/oversubscription calculations and /TGE live display. PancakeSwap Pre-Access frontend responses are parsed when the required campaign fields are present.
