@@ -97,10 +97,13 @@ class BinanceWalletCampaignParser:
         self.database = database
         self.tge_lifecycle = tge_lifecycle
         self.market_service = market_service
+        self._bnb_price: Decimal | None = None
+        self._bnb_price_checked_at = 0.0
 
     async def process_response(self, response_url: str, page_url: str,
                                payload: object) -> int:
         saved = 0
+        processed_ids: set[str] = set()
         for row in _walk(payload):
             raw = json.dumps(row, ensure_ascii=False, default=str).lower()
             page_path = page_url.lower()
@@ -133,8 +136,9 @@ class BinanceWalletCampaignParser:
                 continue
 
             campaign_id = str(values["campaign_id"] or "")
-            if not campaign_id:
+            if not campaign_id or campaign_id in processed_ids:
                 continue
+            processed_ids.add(campaign_id)
             start, end = _time(values["start"]), _time(values["end"])
             campaign = WalletCampaign(
                 name=str(values["name"] or "N/A"),
@@ -181,7 +185,12 @@ class BinanceWalletCampaignParser:
                 tge_mode = str(values["tge_mode"] or "").upper().replace("_", " ")
                 if tge_mode not in {"FSFC", "OVERSUBSCRIBED"}:
                     continue
-                bnb_snapshot = await self.market_service.spot("BNB")
+                import asyncio
+                now = asyncio.get_running_loop().time()
+                if now - self._bnb_price_checked_at >= 30 or self._bnb_price is None:
+                    bnb_snapshot = await self.market_service.spot("BNB")
+                    self._bnb_price = _decimal(bnb_snapshot.price) if bnb_snapshot else None
+                    self._bnb_price_checked_at = now
                 tge = TGE(
                     token=campaign.token or campaign.name,
                     contract=campaign.contract or "",
@@ -190,7 +199,7 @@ class BinanceWalletCampaignParser:
                     raised_bnb=_decimal(values["raised"]),
                     user_cap_bnb=_decimal(campaign.user_cap),
                     token_price_bnb=_decimal(campaign.price),
-                    bnb_usd=_decimal(bnb_snapshot.price) if bnb_snapshot else None,
+                    bnb_usd=self._bnb_price,
                     participants=_integer(values["participants"]),
                     slots=_integer(values["slots"]),
                     start_utc=campaign.start_utc, end_utc=campaign.end_utc,
