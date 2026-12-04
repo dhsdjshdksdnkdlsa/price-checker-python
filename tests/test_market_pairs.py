@@ -19,6 +19,7 @@ def test_concatenated_exchange_symbols_detect_quote_asset() -> None:
     assert split_pair("ZECUSDC") == ("ZEC", "USDC")
     assert split_pair("XRPUSDC") == ("XRP", "USDC")
     assert split_pair("SOLUSD1") == ("SOL", "USD1")
+    assert split_pair("BTCUSD") == ("BTC", "USD")
 
 
 def test_invalid_pair_is_rejected() -> None:
