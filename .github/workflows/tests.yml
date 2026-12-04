@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -24,15 +24,5 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m compileall -q app tests
       - run: timeout 90 pytest -q
-      - run: ruff check --fix app tests || true
-      - run: ruff format app tests
-      - name: Commit automatic formatting fixes
-        run: |
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add app tests
-            git commit -m "Apply Ruff formatting and safe lint fixes"
-            git push
-          fi
+      - run: ruff format --check app tests
       - run: ruff check app tests
