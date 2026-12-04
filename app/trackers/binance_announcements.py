@@ -95,7 +95,7 @@ class BinanceAnnouncementScanner:
                 if item is None:
                     continue
                 await self.alpha_lifecycle.ingest(
-                    code, item, campaign_status(item)
+                    code, item, campaign_status(item), notify=self._baseline_done
                 )
             except Exception:
                 logger.exception("Could not parse Binance Alpha airdrop article %s", code)
