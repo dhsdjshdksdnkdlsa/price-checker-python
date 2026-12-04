@@ -34,7 +34,7 @@ async def test_binance_wallet_pre_access_is_stored_separately_from_alpha_tge(tmp
             "totalRaised": "0 BNB",
             "startTime": start.isoformat(),
             "endTime": end.isoformat(),
-            "status": "upcoming",
+            "status": "active",
         }
     }
     count = await parser.process_response(
@@ -46,4 +46,5 @@ async def test_binance_wallet_pre_access_is_stored_separately_from_alpha_tge(tmp
     assert count == 1
     wallet_record = await CampaignStore(database).get("binance_wallet", "wallet-tge-1")
     assert wallet_record["payload"]["campaign_type"] == "PRE-ACCESS"
+    assert wallet_record["status"] == "upcoming"
     assert await database.get_active_campaigns("alpha_tge") == []
