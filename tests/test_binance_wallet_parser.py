@@ -20,7 +20,7 @@ async def test_parser_saves_only_complete_pre_access_campaigns(tmp_path) -> None
                 "campaignName": "Example Pre-Access",
                 "campaignType": "PRE_ACCESS",
                 "tokenSymbol": "EXM",
-                "tokenAddress": "0xabc",
+                "tokenAddress": "0x" + "a" * 40,
                 "totalAllocation": "1000000",
                 "tokenPrice": "0.25",
                 "targetRaise": "100",
