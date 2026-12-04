@@ -72,7 +72,7 @@ async def test_booster_lifecycle_sends_new_live_with_timestamps_once(tmp_path) -
     )
     assert await lifecycle.ingest("booster-1", campaign, "active")
     assert len(bot.sent) == 1
-    assert "NEW 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘" in bot.sent[0]["text"]
+    assert "𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘" in bot.sent[0]["text"]
     assert "⏰ Starts:" in bot.sent[0]["text"]
     assert "⏳ Ends:" in bot.sent[0]["text"]
 
