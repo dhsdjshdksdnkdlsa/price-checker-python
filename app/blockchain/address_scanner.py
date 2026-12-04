@@ -32,6 +32,7 @@ class BscAddressScanner:
         bot=None,
         market_service=None,
         ws_url: str = "",
+        alpha_airdrop_lifecycle=None,
     ) -> None:
         self.database = database
         self.rpc = BscRpc(rpc_url) if rpc_url else None
@@ -39,6 +40,7 @@ class BscAddressScanner:
         self.interval_seconds = max(15, interval_seconds)
         self.bot = bot
         self.market_service = market_service
+        self.alpha_airdrop_lifecycle = alpha_airdrop_lifecycle
         self.ws_url = ws_url
         self._ws_event = asyncio.Event()
 
@@ -105,6 +107,7 @@ class BscAddressScanner:
     ) -> int:
         inserted = 0
         booster_signals = []
+        alpha_token_signals = []
         async with await self.database.connect() as db:
             for row in rows:
                 tx_hash = str(row.get("hash") or "").lower()
@@ -133,7 +136,20 @@ class BscAddressScanner:
                     inserted += 1
                     if address_key == "booster" and event_type == "token_transfer":
                         booster_signals.append(row)
+                    if (
+                        address_key == "alpha_airdrop"
+                        and event_type == "token_transfer"
+                        and str(row.get("to", "")).lower() == address.lower()
+                    ):
+                        alpha_token_signals.append(row)
             await db.commit()
+        for row in alpha_token_signals:
+            if self.alpha_airdrop_lifecycle is not None:
+                await self.alpha_airdrop_lifecycle.notify_token_contract(
+                    str(row.get("contractAddress") or ""),
+                    str(row.get("tokenSymbol") or row.get("tokenName") or "N/A"),
+                    "BSC",
+                )
         for row in booster_signals:
             await self._send_booster_deposit_signal(row)
         if inserted:
