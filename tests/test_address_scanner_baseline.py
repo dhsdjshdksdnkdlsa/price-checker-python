@@ -1,4 +1,4 @@
-from app.blockchain.address_scanner import BscAddressScanner, WATCHED_ADDRESSES
+from app.blockchain.address_scanner import WATCHED_ADDRESSES, BscAddressScanner
 from app.storage.database import Database
 
 
