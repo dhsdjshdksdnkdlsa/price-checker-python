@@ -173,7 +173,7 @@ class AlphaTgeLifecycle:
 
     async def refresh_onchain_progress(self) -> None:
         tge_address = "0x46c84f9493acb866a8465b0eb16ae2da1e404922"
-        records = await self.campaigns.list_verified(TRACKER, ("active",))
+        records = await self.campaigns.list_verified(TRACKER, ("active", "ended"))
         async with await self.database.connect() as db:
             cursor = await db.execute(
                 """SELECT payload FROM chain_events
@@ -235,7 +235,7 @@ class AlphaTgeLifecycle:
             tge.raised_bnb = merged_raised
             tge.participants = merged_participants
             await self.ingest(
-                record["campaign_id"], tge, "active", notify=False
+                record["campaign_id"], tge, record["status"], notify=False
             )
 
     async def run_onchain_progress_loop(self, interval_seconds: int = 15) -> None:
