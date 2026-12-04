@@ -12,6 +12,8 @@ from app.trackers.alpha_airdrop import (
     render_completion,
     render_detection,
     render_points_reduced,
+    render_postponed,
+    render_postponed_time_update,
     render_reminder,
     render_token_detected,
 )
@@ -46,11 +48,8 @@ class AlphaAirdropLifecycle:
     ) -> bool:
         ready = item.ready_for_announcement()
         previous_record = await self.campaigns.get(TRACKER, campaign_id)
-        previous = (
-            previous_record.get("payload")
-            if previous_record and previous_record.get("verified")
-            else None
-        )
+        previous = previous_record.get("payload") if previous_record else None
+        previous_status = previous_record.get("status") if previous_record else None
         payload = {
             "campaign_id": campaign_id,
             "token": item.token,
@@ -62,12 +61,40 @@ class AlphaAirdropLifecycle:
             "start_utc": item.start_utc,
             "contract": item.contract,
             "claimed_percent": item.claimed_percent,
+            "end_utc": item.end_utc,
+            "postponed": item.postponed,
         }
+        if item.postponed:
+            await self.database.save_campaign(TRACKER, campaign_id, "postponed", False, payload)
+            if notify:
+                message = render_postponed(item)
+                for chat_id in await self.database.get_subscribers():
+                    if await self.deliveries.get(TRACKER, campaign_id, chat_id, "postponed"):
+                        continue
+                    try:
+                        sent = await self.bot.send_message(chat_id=chat_id, text=message)
+                        await self.deliveries.save(TRACKER, campaign_id, chat_id, sent.message_id, "postponed")
+                    except Exception:
+                        logger.exception("Alpha airdrop postponed notice failed")
+            return True
+
         await self.database.save_campaign(
             TRACKER, campaign_id, status if ready else "pending", ready, payload
         )
         if not ready:
             return False
+
+        if previous_status == "postponed" and notify:
+            message = render_postponed_time_update(item)
+            for chat_id in await self.database.get_subscribers():
+                if await self.deliveries.get(TRACKER, campaign_id, chat_id, "postponed_time"):
+                    continue
+                try:
+                    sent = await self.bot.send_message(chat_id=chat_id, text=message)
+                    await self.deliveries.save(TRACKER, campaign_id, chat_id, sent.message_id, "postponed_time")
+                except Exception:
+                    logger.exception("Alpha postponed start-time update failed")
+            return True
 
         if notify:
             message = render_detection(item)
@@ -167,6 +194,7 @@ class AlphaAirdropLifecycle:
                         "start_utc",
                         "contract",
                         "claimed_percent",
+                        "end_utc",
                     )
                 }
             )
@@ -221,6 +249,7 @@ class AlphaAirdropLifecycle:
                     "total_slots",
                     "start_utc",
                     "contract",
+                    "end_utc",
                 )
             },
             claimed_percent=percent,
