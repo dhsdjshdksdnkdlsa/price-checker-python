@@ -77,7 +77,7 @@ def _verified(campaign: BoosterCampaign) -> bool:
     if not campaign.tasks or not campaign.reward_groups:
         return False
     for group in campaign.reward_groups:
-        winners = group.winner_count if group.winner_count is not None else group.slots
+        winners = group.winner_count if group.random_winners else group.slots
         if (
             not group.task_names
             or group.reward_pool is None
