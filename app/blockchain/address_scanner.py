@@ -106,7 +106,6 @@ class BscAddressScanner:
         self, address_key: str, address: str, event_type: str, rows: list[dict]
     ) -> int:
         inserted = 0
-        booster_signals = []
         alpha_token_signals = []
         async with await self.database.connect() as db:
             for row in rows:
@@ -134,8 +133,6 @@ class BscAddressScanner:
                 )
                 if cursor.rowcount:
                     inserted += 1
-                    if address_key == "booster" and event_type == "token_transfer":
-                        booster_signals.append(row)
                     if (
                         address_key == "alpha_airdrop"
                         and event_type == "token_transfer"
@@ -150,8 +147,6 @@ class BscAddressScanner:
                     str(row.get("tokenSymbol") or row.get("tokenName") or "N/A"),
                     "BSC",
                 )
-        for row in booster_signals:
-            await self._send_booster_deposit_signal(row)
         if inserted:
             logger.info("Stored %d new %s events for %s", inserted, event_type, address_key)
         return inserted
