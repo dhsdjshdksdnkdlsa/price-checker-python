@@ -29,7 +29,7 @@ class BybitFuturesProvider:
                 low_24h=float(item["lowPrice24h"]),
                 change_24h=float(item["price24hPcnt"]) * 100,
                 change_1h=((price - previous) / previous * 100) if previous else None,
-                source="Bybit USDT Perpetual",
+                source=f"Bybit {quote} Perpetual",
                 market_type="perpetual",
                 quote_asset=quote,
             )
