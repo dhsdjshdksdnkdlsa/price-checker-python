@@ -20,14 +20,14 @@ class AlphaAirdrop:
     claimed_percent: float | None = None
 
     def ready_for_announcement(self) -> bool:
-        return all(getattr(self, field) not in (None, "", "TBA", "N/A") for field in REQUIRED_FIELDS)
+        return all(
+            getattr(self, field) not in (None, "", "TBA", "N/A")
+            for field in REQUIRED_FIELDS
+        )
 
 
-def render_detection(item: AlphaAirdrop) -> str:
-    if not item.ready_for_announcement():
-        raise ValueError("Cannot announce an Alpha airdrop until all required fields are verified")
+def _campaign_details(item: AlphaAirdrop) -> str:
     return (
-        "🆕 NEW airdrop detect\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
         f"🪙 Token: {item.token}\n🌐 Network: {item.network}\n"
         f"🎯 Required Alpha Points: {item.required_points}\n💰 Cost: {item.cost}\n"
         f"📋 Type: {item.campaign_type}\n🎟 Total Slots: {item.total_slots}\n"
@@ -35,11 +35,45 @@ def render_detection(item: AlphaAirdrop) -> str:
     )
 
 
+def render_detection(item: AlphaAirdrop) -> str:
+    if not item.ready_for_announcement():
+        raise ValueError("Cannot announce an Alpha airdrop until all required fields are verified")
+    return "🆕 NEW airdrop detect\n\n━━━━━━━━━━━━━━━━━━━━\n\n" + _campaign_details(item)
+
+
+def render_reminder(item: AlphaAirdrop) -> str:
+    if not item.ready_for_announcement():
+        raise ValueError("Cannot remind about an unverified Alpha airdrop")
+    claimed = item.claimed_percent if item.claimed_percent is not None else 0
+    return (
+        "⏰ AIRDROP REMINDER\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"{_campaign_details(item)}\n⏳ Claim starts in 5 minutes\n"
+        f"📊 Claimed: {claimed:g}%"
+    )
+
+
+def render_completion(item: AlphaAirdrop) -> str:
+    return (
+        "🏁 ALPHA AIRDROP COMPLETED\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"🪙 Token: {item.token or 'N/A'}\n📊 Claimed: 100%"
+    )
+
+
+def render_points_reduced(item: AlphaAirdrop, reduction: int,
+                          new_points: int, timestamp_utc: str) -> str:
+    return (
+        "⏸️ AIRDROP points decreased\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"🪙 Token: {item.token or 'N/A'}\n📉 Points reduce: {reduction}\n"
+        f"🎯 New points requirements: {new_points}\n💰 Cost: {item.cost or 'N/A'}\n"
+        f"⏰ Time: {timestamp_utc}"
+    )
+
+
 def render_active(item: AlphaAirdrop) -> str:
+    claimed = item.claimed_percent if item.claimed_percent is not None else "N/A"
     return (
         "🔍 ALPHA Airdrop\n\n━━━━━━━━━━━━━━━━━━━━\n\n"
         f"🪙 Token: {item.token or 'N/A'}\n📄 Contract: {item.contract or 'N/A'}\n"
         f"🎯 Points Requirements: {item.required_points or 'N/A'}\n"
-        f"💰 Cost: {item.cost or 'N/A'}\n"
-        f"📊 Claimed: {item.claimed_percent if item.claimed_percent is not None else 'N/A'}%"
+        f"💰 Cost: {item.cost or 'N/A'}\n📊 Claimed: {claimed}%"
     )
