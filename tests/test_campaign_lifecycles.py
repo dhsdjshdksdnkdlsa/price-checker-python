@@ -55,6 +55,7 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
     assert await lifecycle.ingest("tge-1", tge, "upcoming")
     assert len(bot.sent) == 1
     assert "TGE DETECTED" in bot.sent[0]["text"]
+    assert "📋 TGE INFORMATION" in bot.sent[0]["text"]
 
     assert await lifecycle.ingest("tge-1", tge, "active")
     assert len(bot.sent) == 2
@@ -160,6 +161,10 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     assert "👥 Total Participants: 50,000" in started
     assert started.index("💰 Est. Price:") < started.index("⚡️ Type:")
     assert "Contract:" not in started
+    tge.cost = None
+    detected = __import__("app.trackers.rendering", fromlist=["render_tge_detected"]).render_tge_detected(tge)
+    assert "cost : \n" in detected
+    assert "📋 TGE INFORMATION" in detected
 
     normal_ended = render_tge_ended(tge)
     assert "⚡️ Oversub: 0x" in normal_ended
