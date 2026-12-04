@@ -11,7 +11,7 @@ ALIASES = {
     "campaign_id": ("campaignId", "campaign_id", "projectId", "id", "slug"),
     "name": ("campaignName", "projectName", "name", "title"),
     "campaign_type": ("campaignType", "saleType", "type", "category"),
-    "tge_mode": ("tgeType", "allocationType", "saleMode", "subscriptionType", "allocationMode"),
+    "tge_mode": ("tgeType", "allocationType", "saleMode", "subscriptionType", "allocationMode", "type", "saleType"),
     "token": ("tokenSymbol", "symbol", "assetSymbol", "token"),
     "contract": ("tokenAddress", "contractAddress", "tokenContract", "address"),
     "allocation": ("totalAllocation", "allocation", "offering", "totalTokens"),
@@ -127,6 +127,8 @@ class BinanceWalletCampaignParser:
 
             values = {key: _first(row, aliases) for key, aliases in ALIASES.items()}
             campaign_type_raw = str(values["campaign_type"] or "").upper().replace("_", "-")
+            if is_preaccess_portal and campaign_type_raw in {"FSFC", "OVERSUBSCRIBED"}:
+                campaign_type_raw = "PRE-ACCESS"
             if "PREACCESS" in campaign_type_raw or "PRE-ACCESS" in campaign_type_raw:
                 campaign_type_raw = "PRE-ACCESS"
             elif "PRIMESALE" in campaign_type_raw:
