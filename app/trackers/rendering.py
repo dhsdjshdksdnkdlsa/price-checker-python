@@ -208,7 +208,11 @@ def render_booster_campaign(campaign: BoosterCampaign) -> str:
     lines += [
         "", f"⏳ End Time: {html.escape(campaign.ends_utc or 'N/A')}",
         f"⌛️ Time Left: {countdown(campaign.ends_utc)}", "",
-        f"🚀 Open Booster: {campaign.url or 'N/A'}",
+        (
+            f'🚀 <a href="{html.escape(campaign.url, quote=True)}">Open Booster</a>'
+            if campaign.url and campaign.url.startswith(("https://", "http://"))
+            else "🚀 Open Booster: N/A"
+        ),
     ]
     return "\n".join(lines)
 
@@ -218,7 +222,7 @@ def render_booster_live_notification(campaign: BoosterCampaign) -> str:
     rendered = rendered.replace(
         "🟢 Active 𝗕𝗢𝗢𝗦𝗧𝗘𝗥", "🌟 𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘", 1
     )
-    end_line = f"⏳ End Time: {campaign.ends_utc or 'N/A'}"
+    end_line = f"⏳ End Time: {html.escape(campaign.ends_utc or 'N/A')}"
     replacement = (
         f"⏰ Starts: {campaign.starts_utc or 'N/A'}\n"
         f"⏳ Ends: {html.escape(campaign.ends_utc or 'N/A')}"
