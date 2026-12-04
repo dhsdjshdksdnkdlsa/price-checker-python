@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from app.storage.campaigns import CampaignStore
 from app.storage.deliveries import DeliveryStore
-from app.trackers.booster import BoosterCampaign
+from app.trackers.booster import BoosterCampaign, RewardGroup
 from app.trackers.rendering import render_booster_campaign_notification
 
 logger = logging.getLogger(__name__)
