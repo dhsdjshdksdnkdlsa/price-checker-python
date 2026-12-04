@@ -133,7 +133,7 @@ async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
-        "🛠 Price Checker is running. Use /coin, /alpha, /prep or /alert."
+        "🛠 Price Checker is running. Use /coin, /alpha, /prep, /alert or /announcement."
     )
 
 
