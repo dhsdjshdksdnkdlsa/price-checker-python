@@ -77,6 +77,8 @@ async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> 
                 slots=100,
                 winner_count=100,
                 reward_currency="USDC",
+                tier_label="Tier 1",
+                eligibility="Complete all tasks",
             )
         ],
         starts_utc="2026-12-04T10:00:00Z",
@@ -87,6 +89,14 @@ async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> 
     assert await lifecycle.ingest("booster-1", campaign, "active")
     assert len(bot.sent) == 1
     assert "🌟 NEW BOOSTER CAMPAIGN" in bot.sent[0]["text"]
+    assert "💵 Deduct: 2" in bot.sent[0]["text"]
+    assert "🏆 BOOSTER REWARD" in bot.sent[0]["text"]
+    assert "Tier 1" in bot.sent[0]["text"]
+    assert "🎟️ Total Quota: 100" in bot.sent[0]["text"]
+    assert "Reward: 10 USDC (~$10)" in bot.sent[0]["text"]
+    assert "Allocation ÷ quota = reward per slot" in bot.sent[0]["text"]
+    assert "Complete all tasks" in bot.sent[0]["text"]
+    assert "BOOSTER LIVE" not in bot.sent[0]["text"]
     assert "⏰ 𝗦𝘁𝗮𝗿𝘁𝘀:" in bot.sent[0]["text"]
     assert "⏳ 𝗘𝗻𝗱𝘀:" in bot.sent[0]["text"]
     assert '<a href="https://example.com/booster">Open Booster</a>' in bot.sent[0]["text"]
