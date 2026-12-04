@@ -5,6 +5,7 @@ from decimal import Decimal
 from app.trackers.alpha_tge import TGE
 from app.trackers.booster import BoosterCampaign
 from app.trackers.calculations import countdown, remaining_quota
+from app.services.formatting import utc_time
 
 
 def _fmt(value: Decimal | int | float | None, places: int = 8) -> str:
@@ -65,8 +66,8 @@ def render_tge_detected(tge: TGE) -> str:
         "━━━━━━━━━━━━━━━━━━━━", "",
         f"⏳ Duration: {_duration(tge.start_utc, tge.end_utc)}",
         f"⌛️ Time Left: {countdown(tge.end_utc)}", "",
-        f"🟢 Start: {tge.start_utc or 'N/A'}",
-        f"🔴 End: {tge.end_utc or 'N/A'}", "",
+        f"🟢 Start: {utc_time(tge.start_utc)}",
+        f"🔴 End: {utc_time(tge.end_utc)}", "",
         f"🔎 View on BSCscan: https://bscscan.com/address/{tge.contract}",
     ]
     return "\n".join(lines)
@@ -156,7 +157,7 @@ def render_tge_ended(tge: TGE) -> str:
                 f"💸 Cost: {_fmt(cost, 6)} BNB",
                 f"🔄 Refund: {_fmt(returned, 6)} BNB", "",
             ]
-    lines += ["━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {tge.end_utc or 'N/A'}"]
+    lines += ["━━━━━━━━━━━━━━━━━━━━", "", f"🏁 End Time: {utc_time(tge.end_utc)}"]
     return "\n".join(lines)
 
 
