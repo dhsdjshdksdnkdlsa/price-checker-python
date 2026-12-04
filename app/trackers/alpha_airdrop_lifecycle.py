@@ -398,6 +398,32 @@ class AlphaAirdropLifecycle:
             percent = min(100.0, len(recipients) / slots * 100)
             await self.update_claimed_percent(record["campaign_id"], percent)
 
+    async def refresh_time_status(self, now: datetime | None = None) -> None:
+        current = now or datetime.now(UTC)
+        for record in await self.campaigns.list_verified(TRACKER, ("upcoming",)):
+            payload = record["payload"]
+            start = _parse_utc(payload.get("start_utc"))
+            if start is None or current < start:
+                continue
+            item = AlphaAirdrop(
+                **{
+                    key: payload.get(key)
+                    for key in (
+                        "token",
+                        "network",
+                        "required_points",
+                        "cost",
+                        "campaign_type",
+                        "total_slots",
+                        "start_utc",
+                        "contract",
+                        "claimed_percent",
+                        "end_utc",
+                    )
+                }
+            )
+            await self.ingest(record["campaign_id"], item, status="active", notify=True)
+
     async def run_claim_progress_loop(self, interval_seconds: int = 15) -> None:
         while True:
             try:
@@ -411,6 +437,7 @@ class AlphaAirdropLifecycle:
     async def run_reminder_loop(self, interval_seconds: int = 15) -> None:
         while True:
             try:
+                await self.refresh_time_status()
                 await self.check_reminders()
             except asyncio.CancelledError:
                 raise
