@@ -57,7 +57,7 @@ async def test_tge_lifecycle_sends_detected_then_started_once(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_booster_lifecycle_sends_new_live_with_timestamps_once(tmp_path) -> None:
+async def test_booster_lifecycle_sends_locked_campaign_notice_once(tmp_path) -> None:
     database = Database(str(tmp_path / "booster.sqlite3"))
     await database.initialize()
     await database.register_subscriber(-2002, "supergroup", "Booster group")
@@ -86,9 +86,9 @@ async def test_booster_lifecycle_sends_new_live_with_timestamps_once(tmp_path) -
     )
     assert await lifecycle.ingest("booster-1", campaign, "active")
     assert len(bot.sent) == 1
-    assert "𝗡𝗘𝗪 𝗕𝗢𝗢𝗦𝗧𝗘𝗥 𝗟𝗜𝗩𝗘" in bot.sent[0]["text"]
-    assert "⏰ Starts:" in bot.sent[0]["text"]
-    assert "⏳ Ends:" in bot.sent[0]["text"]
+    assert "🌟 NEW BOOSTER CAMPAIGN" in bot.sent[0]["text"]
+    assert "⏰ 𝗦𝘁𝗮𝗿𝘁𝘀:" in bot.sent[0]["text"]
+    assert "⏳ 𝗘𝗻𝗱𝘀:" in bot.sent[0]["text"]
     assert '<a href="https://example.com/booster">Open Booster</a>' in bot.sent[0]["text"]
 
     await lifecycle.ingest("booster-1", campaign, "active")
