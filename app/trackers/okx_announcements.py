@@ -20,6 +20,7 @@ class OKXAnnouncementScanner:
         self.interval_seconds = max(5, interval_seconds)
         self._owns_http = http is None
         self._baseline_done = False
+        self._known_subscribers: set[int] = set()
 
     async def _fetch(self) -> list[dict]:
         payload = await self.http.get_json(API_URL, params={"limit": "20"})
@@ -66,18 +67,20 @@ class OKXAnnouncementScanner:
 
     async def _scan_once(self) -> None:
         rows = await self._fetch()
-        subscribers = await self.database.get_subscribers()
-        if not self._baseline_done:
+        subscribers = set(await self.database.get_subscribers())
+        new_subscribers = subscribers - self._known_subscribers
+        if not self._baseline_done or new_subscribers:
+            target_chats = subscribers if not self._baseline_done else new_subscribers
             for row in rows:
                 item = self._article(row)
                 if item:
                     article_id = str(row.get("pTime") or row.get("url"))
-                    for chat_id in subscribers:
+                    for chat_id in target_chats:
                         await self._mark_seen(f"okx:{chat_id}:{article_id}", False)
             self._baseline_done = True
-            logger.info("OKX announcement baseline established for %d chats", len(subscribers))
-            return
+            logger.info("OKX announcement baseline updated for %d new chats", len(target_chats))
 
+        self._known_subscribers = subscribers
         for row in rows:
             item = self._article(row)
             if item is None:
@@ -85,8 +88,7 @@ class OKXAnnouncementScanner:
             article_id = str(row.get("pTime") or item.url)
             message = (
                 f"{announcement_heading(item)}\n\n"
-                f"📌 {item.title}\n"
-                f"🕒 {item.published_at}\n\n"
+                f"📌 {item.title}\n🕒 {item.published_at}\n\n"
                 f"🔗 Event: <a href=\"{item.url}\">Open Event</a>"
             )
             for chat_id in subscribers:
