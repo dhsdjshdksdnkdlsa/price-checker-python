@@ -156,6 +156,9 @@ def test_tge_started_and_ended_use_locked_fields_and_section_heading() -> None:
     assert started.index("💰 Est. Price:") < started.index("⚡️ Type:")
     assert "Contract:" not in started
 
+    normal_ended = render_tge_ended(tge)
+    assert "⚡️ Oversub: 0x" in normal_ended
+
     tge.raised_bnb = Decimal("13250.021")
     oversubscribed = render_tge_started(tge)
     assert "⚡️ Type: Oversubscribed" in oversubscribed
