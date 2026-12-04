@@ -75,13 +75,10 @@ class MarketService:
         # a higher-priority exchange that is still responding.
         for provider in providers:
             try:
-                snapshot = await asyncio.wait_for(
-                    provider.lookup(symbol), timeout=timeout_seconds
-                )
+                snapshot = await asyncio.wait_for(provider.lookup(symbol), timeout=timeout_seconds)
             except Exception as exc:
                 logger.warning(
-                    "Market source %s failed for %s: %r",
-                    provider.__class__.__name__, symbol, exc
+                    "Market source %s failed for %s: %r", provider.__class__.__name__, symbol, exc
                 )
                 continue
             if snapshot is not None and snapshot.price is not None:
