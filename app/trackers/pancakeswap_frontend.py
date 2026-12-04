@@ -78,9 +78,10 @@ class PancakeSwapFrontendMonitor:
             label = str(link.get("text", "")).lower()
             href = str(link.get("href", ""))
             host = urlparse(href).netloc.lower()
+            owned_host = host == "pancakeswap.finance" or host.endswith(".pancakeswap.finance")
             if "pre-access" not in label and "preaccess" not in href.lower():
                 continue
-            if host and not host.endswith("pancakeswap.finance"):
+            if host and not owned_host:
                 continue
             try:
                 await page.goto(href, wait_until="domcontentloaded", timeout=45000)
