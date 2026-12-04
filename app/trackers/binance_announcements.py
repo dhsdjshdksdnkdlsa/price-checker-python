@@ -236,6 +236,9 @@ class BinanceAnnouncementScanner:
                 if item is None:
                     continue
                 code = str(row.get("code") or row.get("id"))
+                await self.database.save_announcement(
+                    "binance", code, item.title, item.url, item.published_at, item.campaign
+                )
                 message = (
                     f"{announcement_heading(item)}\n\n"
                     f"{html.escape(item.title)}\n\n🕒 {item.published_at}\n"
