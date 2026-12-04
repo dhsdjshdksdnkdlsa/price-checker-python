@@ -15,20 +15,9 @@ async def watch_price_alerts(
         try:
             active = await alerts.active()
             for alert in active:
-                snapshots = await market_service.spot_all(alert["symbol"])
                 target = float(alert["target_price"])
-                crossed = next(
-                    (
-                        snapshot
-                        for snapshot in snapshots
-                        if snapshot.price is not None
-                        and (
-                            float(snapshot.price) >= target
-                            if alert["direction"] == "above"
-                            else float(snapshot.price) <= target
-                        )
-                    ),
-                    None,
+                crossed = await market_service.first_spot_hit(
+                    alert["symbol"], target, alert["direction"]
                 )
                 if crossed is None:
                     continue
