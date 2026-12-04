@@ -66,6 +66,7 @@ async def post_init(application: Application) -> None:
             bot=application.bot,
             market_service=market_service,
             ws_url=settings.bsc_wss_url,
+            alpha_airdrop_lifecycle=airdrop_lifecycle,
         ).run,
     )
     manager.register(
