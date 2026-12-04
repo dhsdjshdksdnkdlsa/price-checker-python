@@ -224,7 +224,7 @@ def render_booster_live_notification(campaign: BoosterCampaign) -> str:
     )
     end_line = f"⏳ End Time: {html.escape(campaign.ends_utc or 'N/A')}"
     replacement = (
-        f"⏰ Starts: {campaign.starts_utc or 'N/A'}\n"
+        f"⏰ Starts: {html.escape(campaign.starts_utc or 'N/A')}\n"
         f"⏳ Ends: {html.escape(campaign.ends_utc or 'N/A')}"
     )
     return rendered.replace(end_line, replacement, 1)
