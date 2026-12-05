@@ -114,6 +114,21 @@ class BscScanClient:
                 if any(
                     marker in detail
                     for marker in (
+                        "free api access is not supported",
+                        "upgrade your api plan",
+                        "chain is not supported on your plan",
+                        "not supported for this chain",
+                    )
+                ):
+                    raise RuntimeError(
+                        "Etherscan API key plan does not include BNB Smart Chain (chainid=56). "
+                        "Upgrade to an API plan that supports BSC, or configure another "
+                        f"supported BSC data provider. API response: {last_error}"
+                    )
+
+                if any(
+                    marker in detail
+                    for marker in (
                         "invalid api key",
                         "missing/invalid api key",
                         "api key",
@@ -122,9 +137,9 @@ class BscScanClient:
                     )
                 ):
                     raise RuntimeError(
-                        "BscScan rejected the API key or its permissions. "
-                        "For this V2 endpoint, configure a valid Etherscan API key "
-                        f"with BNB Smart Chain access. API response: {last_error}"
+                        "Etherscan rejected the API key or its permissions. "
+                        "Configure a valid Etherscan API key with BNB Smart Chain access. "
+                        f"API response: {last_error}"
                     )
 
                 raise RuntimeError(f"BscScan API response error: {last_error}")
