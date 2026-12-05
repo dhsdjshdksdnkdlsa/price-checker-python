@@ -1,6 +1,11 @@
+import asyncio
+import logging
+
 from app.markets.models import MarketSnapshot
 from app.markets.pairs import split_pair
 from app.services.http import HttpClient
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_BINANCE_STOCK_TOKENS = {"TSLAB", "NVDAB", "GOOGLB", "AAPLB"}
 KNOWN_STOCK_BASES = {
@@ -23,32 +28,29 @@ KNOWN_STOCK_BASES = {
 
 
 class BinanceSpotProvider:
-    BASE = "https://api.binance.com"
+    # Binance documents api1-api4 as alternate public REST API endpoints.
+    BASES = (
+        "https://api.binance.com",
+        "https://api1.binance.com",
+        "https://api2.binance.com",
+        "https://api3.binance.com",
+        "https://api4.binance.com",
+    )
 
     def __init__(self, http: HttpClient) -> None:
         self.http = http
 
-    async def lookup(self, symbol: str) -> MarketSnapshot | None:
-        symbol, quote = split_pair(symbol)
-        if (
-            symbol.endswith("B")
-            and symbol[:-1] in KNOWN_STOCK_BASES
-            and symbol not in ALLOWED_BINANCE_STOCK_TOKENS
-        ):
-            return None
+    async def _lookup_host(self, base: str, symbol: str, quote: str) -> MarketSnapshot:
         pair = f"{symbol}{quote}"
-        try:
-            ticker = await self.http.get_json(
-                f"{self.BASE}/api/v3/ticker/24hr", params={"symbol": pair}
-            )
-            candles = await self.http.get_json(
-                f"{self.BASE}/api/v3/klines",
+        ticker, candles = await asyncio.gather(
+            self.http.get_json(f"{base}/api/v3/ticker/24hr", params={"symbol": pair}),
+            self.http.get_json(
+                f"{base}/api/v3/klines",
                 params={"symbol": pair, "interval": "1h", "limit": 2},
-            )
-        except Exception:
-            return None
-        if not isinstance(ticker, dict) or not candles:
-            return None
+            ),
+        )
+        if not isinstance(ticker, dict) or not isinstance(candles, list) or not candles:
+            raise ValueError("Unexpected Binance ticker or candle response")
         latest = candles[-1]
         previous = candles[-2] if len(candles) > 1 else latest
         price = float(ticker["lastPrice"])
@@ -66,3 +68,40 @@ class BinanceSpotProvider:
             source="Binance",
             quote_asset=quote,
         )
+
+    async def lookup(self, symbol: str) -> MarketSnapshot | None:
+        symbol, quote = split_pair(symbol)
+        if (
+            symbol.endswith("B")
+            and symbol[:-1] in KNOWN_STOCK_BASES
+            and symbol not in ALLOWED_BINANCE_STOCK_TOKENS
+        ):
+            return None
+
+        tasks = {
+            asyncio.create_task(self._lookup_host(base, symbol, quote)): base
+            for base in self.BASES
+        }
+        errors = []
+        try:
+            for task in asyncio.as_completed(tasks):
+                try:
+                    snapshot = await task
+                    logger.info("Binance spot lookup succeeded for %s via %s", f"{symbol}/{quote}", tasks.get(task, "alternate host"))
+                    return snapshot
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    errors.append(f"{type(exc).__name__}: {exc}")
+            logger.warning(
+                "All Binance spot endpoints failed for %s/%s: %s",
+                symbol,
+                quote,
+                " | ".join(errors[-5:]),
+            )
+            return None
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
