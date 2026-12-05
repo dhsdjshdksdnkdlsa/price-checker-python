@@ -318,11 +318,16 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             f"🔎 Source: {already_hit.source}"
         )
         return
-    alert_id = await AlertService(context.application.bot_data["database"]).create(
-        update.effective_chat.id, update.effective_user.id, symbol, target, direction
+    alert_service = AlertService(context.application.bot_data["database"])
+    chat_id = update.effective_chat.id
+    # Display alert numbers locally per chat, so after /delalerts the next
+    # alert starts at #1 even though SQLite keeps its internal primary keys.
+    display_number = len(await alert_service.active(chat_id=chat_id)) + 1
+    await alert_service.create(
+        chat_id, update.effective_user.id, symbol, target, direction
     )
     await update.effective_message.reply_text(
-        f"🔔 Alert #{alert_id} set: {symbol} {direction} {target:g} USDT"
+        f"🔔 Alert #{display_number} set: {symbol} {direction} {target:g} USDT"
     )
 
 
@@ -335,10 +340,10 @@ async def alerts_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.effective_message.reply_text("🔕 No active price alerts in this chat.")
         return
     lines = ["🔔 ACTIVE PRICE ALERTS", ""]
-    for row in rows:
+    for display_number, row in enumerate(rows, start=1):
         direction = "ABOVE" if row["direction"] == "above" else "BELOW"
         lines.append(
-            f"#{row['id']}  {row['symbol']}  {direction} "
+            f"#{display_number}  {row['symbol']}  {direction} "
             f"{float(row['target_price']):g} USDT"
         )
     # Keep each Telegram message comfortably below Telegram's message limit.
