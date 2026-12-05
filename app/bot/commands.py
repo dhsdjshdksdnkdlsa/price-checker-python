@@ -1,7 +1,11 @@
 import ast
+import asyncio
 import html
 import operator
 import re
+import time
+
+import httpx
 from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -511,6 +515,136 @@ async def calculator_message(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
 
 
+async def test_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Check public API connectivity for every configured spot and futures exchange."""
+    message = update.effective_message
+    if message is None:
+        return
+
+    spot_checks = [
+        ("Binance", "https://api.binance.com/api/v3/ping"),
+        ("Binance", "https://api-gcp.binance.com/api/v3/ping"),
+        ("Binance", "https://api1.binance.com/api/v3/ping"),
+        ("Binance", "https://api2.binance.com/api/v3/ping"),
+        ("Binance", "https://api3.binance.com/api/v3/ping"),
+        ("Binance", "https://api4.binance.com/api/v3/ping"),
+        ("Binance", "https://data-api.binance.vision/api/v3/ping"),
+        ("OKX", "https://www.okx.com/api/v5/public/time"),
+        ("Bitget", "https://api.bitget.com/api/v2/public/time"),
+        ("Bybit", "https://api.bybit.com/v5/market/time"),
+        ("MEXC", "https://api.mexc.com/api/v3/time"),
+        ("Gate.io", "https://api.gateio.ws/api/v4/spot/currency_pairs"),
+        ("KuCoin", "https://api.kucoin.com/api/v1/timestamp"),
+        ("Kraken", "https://api.kraken.com/0/public/Time"),
+        ("BingX", "https://open-api.bingx.com/openApi/spot/v1/common/symbols"),
+        ("Coinbase", "https://api.exchange.coinbase.com/time"),
+        ("HTX", "https://api.huobi.pro/v1/common/timestamp"),
+        ("Upbit", "https://api.upbit.com/v1/market/all?isDetails=false"),
+        ("WEEX", "https://api-spot.weex.com/api/v3/market/ticker/24hr?symbol=BTCUSDT"),
+    ]
+    futures_checks = [
+        ("Binance Futures", "https://fapi.binance.com/fapi/v1/ping"),
+        ("OKX Futures", "https://www.okx.com/api/v5/public/time"),
+        ("Bitget Futures", "https://api.bitget.com/api/v2/public/time"),
+        ("Bybit Futures", "https://api.bybit.com/v5/market/time"),
+        ("MEXC Futures", "https://contract.mexc.com/api/v1/contract/ping"),
+        ("Gate.io Futures", "https://api.gateio.ws/api/v4/futures/usdt/contracts"),
+        ("KuCoin Futures", "https://api-futures.kucoin.com/api/v1/timestamp"),
+        ("Kraken Futures", "https://futures.kraken.com/derivatives/api/v3/time"),
+        ("BingX Futures", "https://open-api.bingx.com/openApi/swap/v2/server/time"),
+    ]
+
+    async def check(client: httpx.AsyncClient, name: str, url: str) -> tuple[str, str, float, str]:
+        started = time.perf_counter()
+        try:
+            response = await client.get(url)
+            elapsed = (time.perf_counter() - started) * 1000
+            status = response.status_code
+            if 200 <= status < 400:
+                state = "SLOW" if elapsed >= 1500 else "ONLINE"
+                detail = f"HTTP {status}"
+            else:
+                state = "OFFLINE"
+                detail = f"HTTP {status}"
+                if response.text:
+                    detail += f" — {response.text[:90].replace(chr(10), ' ')}"
+            return name, state, elapsed, detail
+        except Exception as exc:
+            elapsed = (time.perf_counter() - started) * 1000
+            reason = str(exc).replace("\n", " ").strip() or type(exc).__name__
+            return name, "OFFLINE", elapsed, reason[:120]
+
+    await message.reply_text("🔍 Checking all exchange APIs...")
+
+    timeout = httpx.Timeout(6.0, connect=4.0)
+    async with httpx.AsyncClient(
+        timeout=timeout,
+        headers={"User-Agent": "PriceCheckerPython/0.1"},
+        follow_redirects=True,
+    ) as client:
+        spot_results, futures_results = await asyncio.gather(
+            asyncio.gather(*(check(client, name, url) for name, url in spot_checks)),
+            asyncio.gather(*(check(client, name, url) for name, url in futures_checks)),
+        )
+
+    def render_section(title: str, results: list[tuple[str, str, float, str]]) -> tuple[list[str], int, int, int]:
+        lines = [title, ""]
+        online = offline = slow = 0
+        for name, state, elapsed, detail in results:
+            emoji = "🟢" if state == "ONLINE" else "🟡" if state == "SLOW" else "🔴"
+            if state == "ONLINE":
+                online += 1
+            elif state == "SLOW":
+                slow += 1
+            else:
+                offline += 1
+            lines.append(f"{emoji} {name} — {state} ({elapsed:.0f}ms)")
+            if state == "OFFLINE":
+                lines.append(f"   └ {detail}")
+        return lines, online, offline, slow
+
+    spot_lines, spot_online, spot_offline, spot_slow = render_section(
+        "📊 SPOT EXCHANGES", spot_results
+    )
+    futures_lines, futures_online, futures_offline, futures_slow = render_section(
+        "📈 FUTURES EXCHANGES", futures_results
+    )
+    total_online = spot_online + futures_online
+    total_offline = spot_offline + futures_offline
+    total_slow = spot_slow + futures_slow
+    timestamp = datetime.now(ZoneInfo("UTC")).strftime("%Y-%m-%d %H:%M:%S UTC")
+    lines = [
+        "🔍 EXCHANGE CONNECTIVITY TEST",
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "",
+        *spot_lines,
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "",
+        *futures_lines,
+        "",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "",
+        "📋 TEST SUMMARY",
+        "",
+        f"📊 Spot: {spot_online + spot_slow}/{len(spot_checks)} responding",
+        f"📈 Futures: {futures_online + futures_slow}/{len(futures_checks)} responding",
+        "",
+        f"🟢 Online: {total_online}",
+        f"🟡 Slow: {total_slow}",
+        f"🔴 Offline: {total_offline}",
+        "",
+        f"⏰ Tested: {timestamp}",
+        "⏱ Response times measured from the bot server.",
+    ]
+
+    # Telegram's message limit is 4096 characters; split only if needed.
+    output = "\n".join(lines)
+    for start in range(0, len(output), 3900):
+        await message.reply_text(output[start : start + 3900])
+
+
 def register_handlers(application: Application) -> None:
     application.add_handler(
         ChatMemberHandler(bot_membership_changed, ChatMemberHandler.MY_CHAT_MEMBER)
@@ -519,6 +653,7 @@ def register_handlers(application: Application) -> None:
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("myid", myid_command))
     application.add_handler(CommandHandler("status", status_command))
+    application.add_handler(CommandHandler("test", test_command))
     application.add_handler(CommandHandler("coin", coin_command))
     application.add_handler(CommandHandler("alpha", alpha_command))
     application.add_handler(CommandHandler("prep", prep_command))
