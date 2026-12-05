@@ -31,6 +31,8 @@ class BinanceSpotProvider:
     # Binance documents api1-api4 as alternate public REST API endpoints.
     BASES = (
         "https://api.binance.com",
+        "https://api-gcp.binance.com",
+        "https://data-api.binance.vision",
         "https://api1.binance.com",
         "https://api2.binance.com",
         "https://api3.binance.com",
