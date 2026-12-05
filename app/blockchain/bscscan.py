@@ -1,73 +1,133 @@
 import asyncio
+import json
 
 import httpx
 
 
 class BscScanClient:
+    # Etherscan API V2 is the supported API for BNB Smart Chain (chain ID 56).
     BASE = "https://api.etherscan.io/v2/api"
+    CHAIN_ID = "56"
+    RETRYABLE_MARKERS = (
+        "rate limit",
+        "max rate",
+        "temporarily unavailable",
+        "server busy",
+        "timeout",
+        "gateway",
+        "try again",
+        "busy",
+        "too many requests",
+    )
+    EMPTY_RESULTS = (
+        "no transactions found",
+        "no records found",
+        "no transactions",
+        "no records",
+    )
 
-    def __init__(self, api_key: str, timeout: float = 15.0) -> None:
-        self.api_key = api_key
+    def __init__(self, api_key: str, timeout: float = 20.0) -> None:
+        self.api_key = (api_key or "").strip()
         self.timeout = timeout
+
+    @staticmethod
+    def _error_text(payload: dict) -> str:
+        return (
+            f"status={payload.get('status')!r}, "
+            f"message={payload.get('message')!r}, "
+            f"result={payload.get('result')!r}"
+        )
 
     async def _request(self, **params) -> list[dict]:
         if not self.api_key:
-            raise RuntimeError("BSCSCAN_API_KEY is not configured")
+            raise RuntimeError(
+                "BSCSCAN_API_KEY is missing. Configure a valid Etherscan API key "
+                "for the Etherscan V2 API in the hosting environment."
+            )
+
         query = {
-            "chainid": "56",
+            "chainid": self.CHAIN_ID,
             "apikey": self.api_key,
             **params,
         }
         last_error = "unknown API error"
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
+
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(self.timeout),
+            headers={"Accept": "application/json", "User-Agent": "PriceCheckerBot/1.0"},
+        ) as client:
             for attempt in range(3):
                 try:
                     response = await client.get(self.BASE, params=query)
-                    if response.status_code == 429 or response.status_code >= 500:
-                        response.raise_for_status()
                     response.raise_for_status()
-                    payload = response.json()
+                    try:
+                        payload = response.json()
+                    except (ValueError, json.JSONDecodeError) as exc:
+                        excerpt = response.text[:300].replace("\n", " ")
+                        raise RuntimeError(
+                            f"BscScan returned invalid JSON (HTTP {response.status_code}): {excerpt!r}"
+                        ) from exc
                 except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+                    status_code = (
+                        exc.response.status_code
+                        if isinstance(exc, httpx.HTTPStatusError)
+                        else None
+                    )
                     last_error = f"{type(exc).__name__}: {exc}"
                     retryable = (
                         isinstance(exc, (httpx.TimeoutException, httpx.TransportError))
-                        or (
-                            isinstance(exc, httpx.HTTPStatusError)
-                            and (exc.response.status_code == 429 or exc.response.status_code >= 500)
-                        )
+                        or status_code == 429
+                        or (status_code is not None and status_code >= 500)
                     )
                     if not retryable or attempt == 2:
-                        raise RuntimeError(f"BscScan request failed after {attempt + 1} attempt(s): {last_error}") from exc
-                    await asyncio.sleep(1 * (attempt + 1))
+                        raise RuntimeError(
+                            f"BscScan HTTP request failed after {attempt + 1} attempt(s): {last_error}"
+                        ) from exc
+                    await asyncio.sleep(1 + attempt)
                     continue
+
+                if not isinstance(payload, dict):
+                    raise RuntimeError(
+                        f"BscScan returned an unexpected response type: {type(payload).__name__}"
+                    )
 
                 result = payload.get("result")
                 if isinstance(result, list):
                     return [row for row in result if isinstance(row, dict)]
-                if payload.get("status") == "0" and "no transactions found" in str(result).lower():
+
+                result_text = str(result or "").strip()
+                detail = f"{payload.get('message') or ''} {result_text}".lower()
+
+                # The explorer reports an empty account history as status=0 / NOTOK.
+                if any(marker in detail for marker in self.EMPTY_RESULTS):
                     return []
 
-                message = payload.get("message")
-                last_error = (
-                    f"status={payload.get('status')!r}, message={message!r}, "
-                    f"result={result!r}"
-                )
-                detail = f"{message or ''} {result or ''}".lower()
-                retryable = any(
+                last_error = self._error_text(payload)
+                if any(marker in detail for marker in self.RETRYABLE_MARKERS):
+                    if attempt < 2:
+                        await asyncio.sleep(1 + attempt)
+                        continue
+                    raise RuntimeError(
+                        f"BscScan temporary API error after 3 attempts: {last_error}"
+                    )
+
+                if any(
                     marker in detail
                     for marker in (
-                        "rate limit",
-                        "max rate",
-                        "temporarily unavailable",
-                        "server busy",
-                        "timeout",
-                        "gateway",
-                        "try again",
+                        "invalid api key",
+                        "missing/invalid api key",
+                        "api key",
+                        "unauthorized",
+                        "not authorized",
                     )
-                )
-                if not retryable or attempt == 2:
-                    raise RuntimeError(f"BscScan API response error: {last_error}")
-                await asyncio.sleep(1 * (attempt + 1))
+                ):
+                    raise RuntimeError(
+                        "BscScan rejected the API key or its permissions. "
+                        "For this V2 endpoint, configure a valid Etherscan API key "
+                        f"with BNB Smart Chain access. API response: {last_error}"
+                    )
+
+                raise RuntimeError(f"BscScan API response error: {last_error}")
 
         raise RuntimeError(f"BscScan API request failed: {last_error}")
 
