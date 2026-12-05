@@ -550,7 +550,7 @@ async def test_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         ("MEXC Futures", "https://contract.mexc.com/api/v1/contract/ping"),
         ("Gate.io Futures", "https://api.gateio.ws/api/v4/futures/usdt/contracts"),
         ("KuCoin Futures", "https://api-futures.kucoin.com/api/v1/timestamp"),
-        ("Kraken Futures", "https://futures.kraken.com/derivatives/api/v3/time"),
+        ("Kraken Futures", "https://futures.kraken.com/derivatives/api/v3/tickers"),
         ("BingX Futures", "https://open-api.bingx.com/openApi/swap/v2/server/time"),
     ]
 
