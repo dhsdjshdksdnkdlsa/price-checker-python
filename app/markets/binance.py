@@ -37,6 +37,10 @@ class BinanceSpotProvider:
         "https://api2.binance.com",
         "https://api3.binance.com",
         "https://api4.binance.com",
+        # Separate Binance.US Spot exchange fallback for US-hosted servers.
+        "https://api.binance.us",
+        "https://api1.binance.us",
+        "https://api2.binance.us",
     )
 
     def __init__(self, http: HttpClient) -> None:
@@ -67,7 +71,7 @@ class BinanceSpotProvider:
             low_24h=float(ticker["lowPrice"]),
             change_24h=float(ticker["priceChangePercent"]),
             change_1h=change_1h,
-            source="Binance",
+            source="Binance.US" if ".binance.us" in base else "Binance",
             quote_asset=quote,
         )
 
