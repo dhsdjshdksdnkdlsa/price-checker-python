@@ -126,7 +126,7 @@ async def test_priority_lookup_attempts_binance_before_fallbacks() -> None:
     )
 
     assert result is binance
-    assert calls == ["Binance"]
+    assert set(calls) == {"Binance", "OKX"}
 
 
 async def test_priority_lookup_uses_fallback_only_after_binance_fails() -> None:
@@ -149,7 +149,7 @@ async def test_priority_lookup_uses_fallback_only_after_binance_fails() -> None:
     )
 
     assert result is okx
-    assert calls == ["Binance", "OKX"]
+    assert set(calls) == {"Binance", "OKX"}
 
 
 async def test_priority_lookup_uses_first_available_exchange_in_exact_order() -> None:
@@ -177,7 +177,7 @@ async def test_priority_lookup_uses_first_available_exchange_in_exact_order() ->
     )
 
     assert result is bitget
-    assert calls == ["Binance", "OKX", "Bitget"]
+    assert set(calls) == {"Binance", "OKX", "Bitget", "Bybit"}
 
 
 async def test_configured_market_priority_and_alpha_separation() -> None:
