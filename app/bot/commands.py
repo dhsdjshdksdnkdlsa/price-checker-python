@@ -574,8 +574,6 @@ async def test_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             reason = str(exc).replace("\n", " ").strip() or type(exc).__name__
             return name, "OFFLINE", elapsed, reason[:120]
 
-    await message.reply_text("🔍 Checking all exchange APIs...")
-
     timeout = httpx.Timeout(6.0, connect=4.0)
     async with httpx.AsyncClient(
         timeout=timeout,
@@ -598,9 +596,8 @@ async def test_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 slow += 1
             else:
                 offline += 1
-            lines.append(f"{emoji} {name} — {state} ({elapsed:.0f}ms)")
-            if state == "OFFLINE":
-                lines.append(f"   └ {detail}")
+            suffix = f" · {detail[:70]}" if state == "OFFLINE" else ""
+            lines.append(f"{emoji} {name} — {state} ({elapsed:.0f}ms){suffix}")
         return lines, online, offline, slow
 
     spot_lines, spot_online, spot_offline, spot_slow = render_section(
