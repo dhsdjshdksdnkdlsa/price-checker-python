@@ -240,6 +240,88 @@ class BscScanClient:
             )
             return rows
 
+    async def address_transfers(
+        self, address: str, start_block: int = 0
+    ) -> tuple[list[dict], list[dict]]:
+        """Fetch native and BEP-20 activity for an address in one indexed API call per block window."""
+        if not self.bsctrace_api_key:
+            raise RuntimeError("BSCTRACE_API_KEY is missing")
+        headers = {"Accept": "application/json", "User-Agent": "PriceCheckerBot/1.0"}
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(self.timeout), headers=headers
+        ) as client:
+            latest = self._as_int(await self._nodereal_call(client, "eth_blockNumber", []))
+            effective_start = max(0, int(start_block))
+            if effective_start == 0 and self.history_lookback_blocks:
+                effective_start = max(0, latest - self.history_lookback_blocks)
+            if effective_start > latest:
+                return [], []
+
+            native_rows: list[dict] = []
+            token_rows: list[dict] = []
+            seen: set[tuple] = set()
+            window_start = effective_start
+            while window_start <= latest:
+                window_end = min(window_start + 999, latest)
+                page_key = None
+                page_keys = set()
+                while True:
+                    filters = {
+                        "category": ["external", "20"],
+                        "address": address,
+                        "fromBlock": hex(window_start),
+                        "toBlock": hex(window_end),
+                        "order": "asc",
+                        "excludeZeroValue": False,
+                        "maxCount": hex(self.NODEREAL_PAGE_SIZE),
+                    }
+                    if page_key:
+                        filters["pageKey"] = page_key
+                    result = await self._nodereal_call(
+                        client, "nr_getTransactionByAddress", [filters]
+                    )
+                    if not isinstance(result, dict):
+                        raise RuntimeError("NodeReal address-history response is not an object")
+                    for item in result.get("transfers") or []:
+                        if not isinstance(item, dict):
+                            continue
+                        category = str(item.get("category") or "")
+                        if category not in {"external", "20"}:
+                            continue
+                        key = (
+                            str(item.get("hash") or "").lower(),
+                            category,
+                            str(item.get("contractAddress") or "").lower(),
+                            str(item.get("from") or "").lower(),
+                            str(item.get("to") or "").lower(),
+                            str(item.get("value") or ""),
+                            str(item.get("blockNum") or ""),
+                            str(item.get("logIndex") or ""),
+                        )
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        row = self._normalize_nodereal_transfer(item, category)
+                        (native_rows if category == "external" else token_rows).append(row)
+                    next_key = result.get("pageKey")
+                    if not next_key:
+                        break
+                    next_key = str(next_key)
+                    if next_key in page_keys:
+                        raise RuntimeError("NodeReal returned a repeated pagination key")
+                    page_keys.add(next_key)
+                    page_key = next_key
+                window_start = window_end + 1
+
+            key_fn = lambda row: (
+                self._as_int(row.get("blockNumber")),
+                str(row.get("hash") or ""),
+                str(row.get("logIndex") or ""),
+            )
+            native_rows.sort(key=key_fn)
+            token_rows.sort(key=key_fn)
+            return native_rows, token_rows
+
     async def _request(self, **params) -> list[dict]:
         if not self.api_key:
             raise RuntimeError(
