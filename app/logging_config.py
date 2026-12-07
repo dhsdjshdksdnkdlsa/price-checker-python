@@ -6,10 +6,10 @@ class _SecretRedactionFilter(logging.Filter):
     """Redact credentials embedded in HTTP request URLs before they reach logs."""
 
     PATTERNS = (
-        (re.compile(r"(?i)(apikey=)[^&\\s]+"), r"\1[REDACTED]"),
-        (re.compile(r"(?i)(/bot)[^/\\s]+(/)"), r"\1[REDACTED]\2"),
-        (re.compile(r"(?i)(nodereal\\.io/v1/)[^/?\\s]+"), r"\1[REDACTED]"),
-        (re.compile(r"(?i)(api[_-]?key=)[^&\\s]+"), r"\1[REDACTED]"),
+        (re.compile(r"(?i)(apikey=)[^&\s]+"), r"\1[REDACTED]"),
+        (re.compile(r"(?i)(/bot)[^/\s]+(/)"), r"\1[REDACTED]\2"),
+        (re.compile(r"(?i)(nodereal\.io/v1/)[^/?\s]+"), r"\1[REDACTED]"),
+        (re.compile(r"(?i)(api[_-]?key=)[^&\s]+"), r"\1[REDACTED]"),
     )
 
     def filter(self, record: logging.LogRecord) -> bool:
