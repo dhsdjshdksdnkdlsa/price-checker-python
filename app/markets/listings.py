@@ -15,6 +15,7 @@ class MarketListingScanner:
     def __init__(self, markets: MarketService, database: Database) -> None:
         self.markets = markets
         self.database = database
+        self._database_write_lock = asyncio.Lock()
 
     @staticmethod
     def _nested(payload, path):
@@ -213,7 +214,8 @@ class MarketListingScanner:
         try:
             listings = await self._fetch_exchange(exchange)
             if listings:
-                await self.database.save_market_listings(exchange, "spot", listings)
+                async with self._database_write_lock:
+                    await self.database.save_market_listings(exchange, "spot", listings)
                 logger.info(
                     "Refreshed %s spot catalogue: %d pairs", exchange, len(listings)
                 )
@@ -232,7 +234,8 @@ class MarketListingScanner:
                 for symbol in tokens
                 if (item := self._make(symbol, symbol, "USDT")) is not None
             ]
-            await self.database.save_market_listings("binance_alpha", "alpha", listings)
+            async with self._database_write_lock:
+                await self.database.save_market_listings("binance_alpha", "alpha", listings)
             logger.info("Refreshed Binance Alpha catalogue: %d tokens", len(listings))
         except asyncio.CancelledError:
             raise
