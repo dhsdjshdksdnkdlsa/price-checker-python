@@ -33,10 +33,20 @@ class BscAddressScanner:
         market_service=None,
         ws_url: str = "",
         alpha_airdrop_lifecycle=None,
+        bsctrace_api_key: str = "",
+        bsctrace_history_lookback_blocks: int = 1_000_000,
     ) -> None:
         self.database = database
         self.rpc = BscRpc(rpc_url) if rpc_url else None
-        self.explorer = BscScanClient(bscscan_key) if bscscan_key else None
+        self.explorer = (
+            BscScanClient(
+                bscscan_key,
+                bsctrace_api_key=bsctrace_api_key,
+                history_lookback_blocks=bsctrace_history_lookback_blocks,
+            )
+            if (bscscan_key or bsctrace_api_key)
+            else None
+        )
         self.interval_seconds = max(15, interval_seconds)
         self.bot = bot
         self.market_service = market_service
@@ -202,7 +212,10 @@ class BscAddressScanner:
 
     async def run(self) -> None:
         if self.rpc is None or self.explorer is None:
-            logger.warning("BSC scanner disabled: configure both BSC_RPC_URL and BSCSCAN_API_KEY")
+            logger.warning(
+                "BSC scanner disabled: configure BSC_RPC_URL and either "
+                "BSCTRACE_API_KEY (recommended) or a paid BSCSCAN_API_KEY"
+            )
             await asyncio.Future()
             return
         websocket_task = None
