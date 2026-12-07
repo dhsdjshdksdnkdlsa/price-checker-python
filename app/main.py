@@ -69,6 +69,8 @@ async def post_init(application: Application) -> None:
             market_service=market_service,
             ws_url=settings.bsc_wss_url,
             alpha_airdrop_lifecycle=airdrop_lifecycle,
+            bsctrace_api_key=settings.bsctrace_api_key,
+            bsctrace_history_lookback_blocks=settings.bsctrace_history_lookback_blocks,
         ).run,
     )
     manager.register(
