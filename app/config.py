@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     bsc_rpc_url: str = Field(default="https://bsc-dataseed.binance.org", alias="BSC_RPC_URL")
     bsc_wss_url: str = Field(default="", alias="BSC_WSS_URL")
     bscscan_api_key: str = Field(default="", alias="BSCSCAN_API_KEY")
+    bsctrace_api_key: str = Field(default="", alias="BSCTRACE_API_KEY")
+    bsctrace_history_lookback_blocks: int = Field(
+        default=1_000_000, alias="BSCTRACE_HISTORY_LOOKBACK_BLOCKS"
+    )
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
     groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
 
