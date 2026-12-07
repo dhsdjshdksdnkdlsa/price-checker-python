@@ -215,10 +215,8 @@ class BscScanClient:
             effective_start = max(0, int(start_block))
             if effective_start == 0 and self.history_lookback_blocks:
                 effective_start = max(0, latest - self.history_lookback_blocks)
-                if effective_start:
-                    # The initial baseline is bounded to recent chain history so a
-                    # fresh deployment does not spend hours indexing the full chain.
-                    pass
+                # A new database starts with a bounded lookback to avoid indexing
+                # the entire BSC chain before the live scanner can begin.
             if effective_start > latest:
                 return []
             rows: list[dict] = []
