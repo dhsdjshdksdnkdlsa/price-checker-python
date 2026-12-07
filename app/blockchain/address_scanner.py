@@ -255,8 +255,13 @@ class BscAddressScanner:
                         pass
                     self._ws_event.clear()
                     elapsed = loop.time() - last_scan
-                    if elapsed < 5:
-                        await asyncio.sleep(5 - elapsed)
+                    minimum_interval = (
+                        self.interval_seconds
+                        if self.explorer.bsctrace_api_key
+                        else 5
+                    )
+                    if elapsed < minimum_interval:
+                        await asyncio.sleep(minimum_interval - elapsed)
                 await self._scan_all()
                 last_scan = loop.time()
         finally:
