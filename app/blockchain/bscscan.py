@@ -40,6 +40,9 @@ class BscScanClient:
         self.bsctrace_api_key = (bsctrace_api_key or "").strip()
         self.history_lookback_blocks = max(0, int(history_lookback_blocks))
         self.timeout = timeout
+        self._nodereal_semaphore = asyncio.Semaphore(1)
+        self._nodereal_last_request = 0.0
+        self._nodereal_min_request_interval = 1.8
 
     @property
     def enabled(self) -> bool:
@@ -120,35 +123,42 @@ class BscScanClient:
             "params": params,
         }
         last_error = "unknown NodeReal API error"
-        for attempt in range(3):
-            try:
-                response = await client.post(endpoint, json=request)
-                response.raise_for_status()
-                payload = response.json()
-                if not isinstance(payload, dict):
-                    raise RuntimeError("NodeReal returned an unexpected response type")
-                if payload.get("error"):
-                    raise RuntimeError(f"NodeReal {method} error: {payload['error']}")
-                if "result" not in payload:
-                    raise RuntimeError(f"NodeReal {method} response has no result")
-                return payload["result"]
-            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
-                status = (
-                    exc.response.status_code
-                    if isinstance(exc, httpx.HTTPStatusError)
-                    else None
-                )
-                last_error = f"{type(exc).__name__}: {exc}"
-                retryable = (
-                    isinstance(exc, (httpx.TimeoutException, httpx.TransportError))
-                    or status == 429
-                    or (status is not None and status >= 500)
-                )
-                if not retryable or attempt == 2:
-                    raise RuntimeError(
-                        f"NodeReal {method} failed after {attempt + 1} attempt(s): {last_error}"
-                    ) from exc
-                await asyncio.sleep(1 + attempt)
+        async with self._nodereal_semaphore:
+            for attempt in range(3):
+                elapsed = asyncio.get_running_loop().time() - self._nodereal_last_request
+                wait = self._nodereal_min_request_interval - elapsed
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                try:
+                    response = await client.post(endpoint, json=request)
+                    self._nodereal_last_request = asyncio.get_running_loop().time()
+                    response.raise_for_status()
+                    payload = response.json()
+                    if not isinstance(payload, dict):
+                        raise RuntimeError("NodeReal returned an unexpected response type")
+                    if payload.get("error"):
+                        raise RuntimeError(f"NodeReal {method} error: {payload['error']}")
+                    if "result" not in payload:
+                        raise RuntimeError(f"NodeReal {method} response has no result")
+                    return payload["result"]
+                except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+                    self._nodereal_last_request = asyncio.get_running_loop().time()
+                    status = (
+                        exc.response.status_code
+                        if isinstance(exc, httpx.HTTPStatusError)
+                        else None
+                    )
+                    last_error = f"{type(exc).__name__}: {exc}"
+                    retryable = (
+                        isinstance(exc, (httpx.TimeoutException, httpx.TransportError))
+                        or status == 429
+                        or (status is not None and status >= 500)
+                    )
+                    if not retryable or attempt == 2:
+                        raise RuntimeError(
+                            f"NodeReal {method} failed after {attempt + 1} attempt(s): {last_error}"
+                        ) from exc
+                    await asyncio.sleep(1 + attempt)
         raise RuntimeError(f"NodeReal {method} failed: {last_error}")
 
     async def _nodereal_category(
@@ -313,13 +323,15 @@ class BscScanClient:
                     page_key = next_key
                 window_start = window_end + 1
 
-            key_fn = lambda row: (
-                self._as_int(row.get("blockNumber")),
-                str(row.get("hash") or ""),
-                str(row.get("logIndex") or ""),
-            )
-            native_rows.sort(key=key_fn)
-            token_rows.sort(key=key_fn)
+            def sort_key(row: dict) -> tuple[int, str, str]:
+                return (
+                    self._as_int(row.get("blockNumber")),
+                    str(row.get("hash") or ""),
+                    str(row.get("logIndex") or ""),
+                )
+
+            native_rows.sort(key=sort_key)
+            token_rows.sort(key=sort_key)
             return native_rows, token_rows
 
     async def _request(self, **params) -> list[dict]:
