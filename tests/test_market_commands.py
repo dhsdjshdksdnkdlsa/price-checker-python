@@ -81,6 +81,7 @@ async def test_prep_uses_the_requested_futures_pair(monkeypatch) -> None:
     assert service.futures_calls == ["BTC/USDC"]
     assert "BTC / USDC" in message.reply_text.await_args.args[0]
 
+
 @pytest.mark.asyncio
 async def test_coin_resolves_concatenated_pair_from_exchange_catalogue(monkeypatch) -> None:
     service = FakeMarketService()

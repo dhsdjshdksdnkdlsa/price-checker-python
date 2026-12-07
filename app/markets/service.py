@@ -110,9 +110,7 @@ class MarketService:
         # Launch providers together, then select by configured priority rather
         # than response speed. Every provider gets the same bounded lookup
         # window, so a blocked high-priority exchange cannot stall the command.
-        return await self._parallel_priority(
-            providers, symbol, timeout_seconds=1.5
-        )
+        return await self._parallel_priority(providers, symbol, timeout_seconds=1.5)
 
     async def spot(self, symbol: str) -> MarketSnapshot | None:
         snapshot = await self._priority_lookup(self.providers, symbol)
@@ -133,51 +131,35 @@ class MarketService:
         return await self._global_lookup(symbol)
 
     async def spot_all(self, symbol: str) -> list[MarketSnapshot]:
-        """Fetch monitored exchanges concurrently, preserving response arrival order."""
+        """Fetch exchanges concurrently and preserve configured priority order."""
         providers = self.providers[:9]
-        tasks = {
-            asyncio.create_task(provider.lookup(symbol)): provider
-            for provider in providers
-        }
+        tasks = {asyncio.create_task(provider.lookup(symbol)): provider for provider in providers}
         snapshots: list[MarketSnapshot] = []
         try:
-            pending = set(tasks)
-            deadline = asyncio.get_running_loop().time() + 3.0
-            done, pending = await asyncio.wait(
-                pending, timeout=max(0.0, deadline - asyncio.get_running_loop().time()),
-                return_when=asyncio.FIRST_COMPLETED
-            )
-            while done:
-                for task in done:
-                    provider = tasks[task]
-                    try:
-                        snapshot = task.result()
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception as exc:
-                        logger.warning(
-                            "Alert market source %s failed for %s: %r",
-                            provider.__class__.__name__,
-                            symbol,
-                            exc,
-                        )
-                        continue
-                    if snapshot is not None and snapshot.price is not None:
-                        snapshots.append(snapshot)
-                if not pending:
-                    break
-                done, pending = await asyncio.wait(
-                    pending,
-                    timeout=max(0.0, deadline - asyncio.get_running_loop().time()),
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
+            done, _pending = await asyncio.wait(tasks, timeout=3.0)
+            for task, provider in tasks.items():
+                if task not in done:
+                    continue
+                try:
+                    snapshot = task.result()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.warning(
+                        "Alert market source %s failed for %s: %r",
+                        provider.__class__.__name__,
+                        symbol,
+                        exc,
+                    )
+                    continue
+                if snapshot is not None and snapshot.price is not None:
+                    snapshots.append(snapshot)
             return snapshots
         finally:
             for task in tasks:
                 if not task.done():
                     task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-
 
     async def first_spot_hit(
         self, symbol: str, target: float, direction: str, timeout_seconds: float = 3.0

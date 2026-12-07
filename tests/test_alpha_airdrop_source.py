@@ -64,7 +64,7 @@ def test_alpha_postponement_with_verified_new_start_returns_to_upcoming() -> Non
     <p>Cost: 10 USDT</p>
     <p>Type: FSFC</p>
     <p>Total Slots: 100,000</p>
-    <p>Airdrop Start: 05 Dec 2026 · 09:00 UTC</p>
+    <p>Airdrop Start: 05 Dec 2027 · 09:00 UTC</p>
     <p>Contract Address: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</p>
     <p>Previously postponed, now rescheduled.</p>
     """

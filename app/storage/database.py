@@ -127,9 +127,7 @@ class Database:
 
     async def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        async with aiosqlite.connect(
-            self.path, timeout=self.SQLITE_TIMEOUT_SECONDS
-        ) as db:
+        async with aiosqlite.connect(self.path, timeout=self.SQLITE_TIMEOUT_SECONDS) as db:
             # WAL allows readers to continue while background scanners write.
             # busy_timeout makes concurrent writers wait instead of failing immediately.
             await db.execute("PRAGMA journal_mode=WAL")
@@ -140,9 +138,7 @@ class Database:
             await db.commit()
 
     async def connect(self) -> _ConnectionContext:
-        connection = await aiosqlite.connect(
-            self.path, timeout=self.SQLITE_TIMEOUT_SECONDS
-        )
+        connection = await aiosqlite.connect(self.path, timeout=self.SQLITE_TIMEOUT_SECONDS)
         await connection.execute(f"PRAGMA busy_timeout={self.SQLITE_BUSY_TIMEOUT_MS}")
         connection.row_factory = aiosqlite.Row
         return _ConnectionContext(connection)
@@ -236,8 +232,13 @@ class Database:
             return cursor.rowcount > 0
 
     async def save_announcement(
-        self, exchange: str, article_key: str, title: str, url: str,
-        published_at: str, campaign: bool = False
+        self,
+        exchange: str,
+        article_key: str,
+        title: str,
+        url: str,
+        published_at: str,
+        campaign: bool = False,
     ) -> None:
         async with await self.connect() as db:
             await db.execute(
@@ -255,8 +256,12 @@ class Database:
             await db.commit()
 
     async def search_announcements(
-        self, exchange: str, *, published_date: str | None = None,
-        topic: str | None = None, limit: int = 10
+        self,
+        exchange: str,
+        *,
+        published_date: str | None = None,
+        topic: str | None = None,
+        limit: int = 10,
     ) -> list[dict]:
         query = "SELECT title,url,published_at,campaign FROM announcement_archive WHERE exchange=?"
         params: list = [exchange.lower()]
@@ -292,8 +297,13 @@ class Database:
     ) -> int:
         """Upsert a complete exchange snapshot without sending user notifications."""
         values = [
-            (exchange.lower(), market_type, str(item["symbol"]).upper(),
-             str(item["base"]).upper(), str(item["quote"]).upper())
+            (
+                exchange.lower(),
+                market_type,
+                str(item["symbol"]).upper(),
+                str(item["base"]).upper(),
+                str(item["quote"]).upper(),
+            )
             for item in listings
             if isinstance(item, dict)
             and item.get("symbol")

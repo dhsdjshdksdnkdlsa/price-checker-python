@@ -85,15 +85,18 @@ class BinanceSpotProvider:
             return None
 
         tasks = {
-            asyncio.create_task(self._lookup_host(base, symbol, quote)): base
-            for base in self.BASES
+            asyncio.create_task(self._lookup_host(base, symbol, quote)): base for base in self.BASES
         }
         errors = []
         try:
             for task in asyncio.as_completed(tasks):
                 try:
                     snapshot = await task
-                    logger.info("Binance spot lookup succeeded for %s via %s", f"{symbol}/{quote}", tasks.get(task, "alternate host"))
+                    logger.info(
+                        "Binance spot lookup succeeded for %s via %s",
+                        f"{symbol}/{quote}",
+                        tasks.get(task, "alternate host"),
+                    )
                     return snapshot
                 except asyncio.CancelledError:
                     raise

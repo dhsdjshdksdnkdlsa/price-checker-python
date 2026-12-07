@@ -69,9 +69,7 @@ class BscScanClient:
     def _normalize_nodereal_transfer(cls, item: dict, category: str) -> dict:
         block_number = cls._as_int(item.get("blockNum"))
         raw_value = cls._as_int(item.get("value"))
-        timestamp = cls._as_int(
-            item.get("blockTimestamp", item.get("blockTimeStamp"))
-        )
+        timestamp = cls._as_int(item.get("blockTimestamp", item.get("blockTimeStamp")))
         status = "0" if str(item.get("receiptsStatus", "1")) == "0" else "1"
         row = {
             "hash": str(item.get("hash") or ""),
@@ -144,9 +142,7 @@ class BscScanClient:
                 except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
                     self._nodereal_last_request = asyncio.get_running_loop().time()
                     status = (
-                        exc.response.status_code
-                        if isinstance(exc, httpx.HTTPStatusError)
-                        else None
+                        exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
                     )
                     last_error = f"{type(exc).__name__}: {exc}"
                     retryable = (
@@ -180,9 +176,7 @@ class BscScanClient:
                 }
                 if page_key:
                     filters["pageKey"] = page_key
-                result = await self._nodereal_call(
-                    client, "nr_getAssetTransfers", [filters]
-                )
+                result = await self._nodereal_call(client, "nr_getAssetTransfers", [filters])
                 if not isinstance(result, dict):
                     raise RuntimeError("NodeReal transfer response is not an object")
                 transfers = result.get("transfers") or []
@@ -211,9 +205,7 @@ class BscScanClient:
                 page_key = next_key
         return rows
 
-    async def _nodereal_paged(
-        self, address: str, start_block: int, category: str
-    ) -> list[dict]:
+    async def _nodereal_paged(self, address: str, start_block: int, category: str) -> list[dict]:
         if not self.bsctrace_api_key:
             raise RuntimeError("BSCTRACE_API_KEY is missing")
         headers = {"Accept": "application/json", "User-Agent": "PriceCheckerBot/1.0"}
@@ -232,9 +224,7 @@ class BscScanClient:
             rows: list[dict] = []
             window_start = effective_start
             while window_start <= latest:
-                window_end = min(
-                    window_start + self.NODEREAL_BLOCK_WINDOW - 1, latest
-                )
+                window_end = min(window_start + self.NODEREAL_BLOCK_WINDOW - 1, latest)
                 rows.extend(
                     await self._nodereal_category(
                         client, address, category, window_start, window_end
@@ -253,7 +243,7 @@ class BscScanClient:
     async def address_transfers(
         self, address: str, start_block: int = 0
     ) -> tuple[list[dict], list[dict]]:
-        """Fetch native and BEP-20 activity for an address in one indexed API call per block window."""
+        """Fetch native and BEP-20 activity in one indexed API call per block window."""
         if not self.bsctrace_api_key:
             raise RuntimeError("BSCTRACE_API_KEY is missing")
         headers = {"Accept": "application/json", "User-Agent": "PriceCheckerBot/1.0"}
@@ -359,9 +349,7 @@ class BscScanClient:
                     payload = response.json()
                 except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
                     status_code = (
-                        exc.response.status_code
-                        if isinstance(exc, httpx.HTTPStatusError)
-                        else None
+                        exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
                     )
                     last_error = f"{type(exc).__name__}: {exc}"
                     retryable = (
@@ -371,7 +359,8 @@ class BscScanClient:
                     )
                     if not retryable or attempt == 2:
                         raise RuntimeError(
-                            f"Etherscan API request failed after {attempt + 1} attempt(s): {last_error}"
+                            f"Etherscan API request failed after {attempt + 1} attempt(s): "
+                            f"{last_error}"
                         ) from exc
                     await asyncio.sleep(1 + attempt)
                     continue

@@ -231,8 +231,7 @@ class BscAddressScanner:
             return
         if self.explorer.bsctrace_api_key:
             logger.info(
-                "Using NodeReal BSCTrace for BSC address history "
-                "(initial lookback: %d blocks)",
+                "Using NodeReal BSCTrace for BSC address history (initial lookback: %d blocks)",
                 self.explorer.history_lookback_blocks,
             )
         websocket_task = None
@@ -256,9 +255,7 @@ class BscAddressScanner:
                     self._ws_event.clear()
                     elapsed = loop.time() - last_scan
                     minimum_interval = (
-                        self.interval_seconds
-                        if self.explorer.bsctrace_api_key
-                        else 5
+                        self.interval_seconds if self.explorer.bsctrace_api_key else 5
                     )
                     if elapsed < minimum_interval:
                         await asyncio.sleep(minimum_interval - elapsed)

@@ -32,9 +32,7 @@ class OKXFuturesProvider:
                 volume_1h=float(candle[6]),
                 high_24h=float(item["high24h"]),
                 low_24h=float(item["low24h"]),
-                change_24h=((price - open_24h) / open_24h * 100)
-                if open_24h
-                else None,
+                change_24h=((price - open_24h) / open_24h * 100) if open_24h else None,
                 change_1h=((price - open_1h) / open_1h * 100) if open_1h else None,
                 source="OKX Perpetual",
                 market_type="perpetual",

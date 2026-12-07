@@ -19,7 +19,6 @@ class AlertService:
             await db.commit()
             return int(cursor.lastrowid)
 
-
     async def active(self, chat_id: int | None = None) -> list[dict]:
         query = "SELECT * FROM price_alerts WHERE is_active=1"
         params: tuple = ()

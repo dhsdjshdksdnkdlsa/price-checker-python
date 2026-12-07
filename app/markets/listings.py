@@ -139,28 +139,19 @@ class MarketListingScanner:
                 continue
             item = None
             if exchange == "binance":
-                if (
-                    row.get("status") == "TRADING"
-                    and row.get("isSpotTradingAllowed") is not False
-                ):
+                if row.get("status") == "TRADING" and row.get("isSpotTradingAllowed") is not False:
                     item = self._make(
                         row.get("symbol"), row.get("baseAsset"), row.get("quoteAsset")
                     )
             elif exchange == "okx":
                 if row.get("state") == "live":
-                    item = self._make(
-                        row.get("instId"), row.get("baseCcy"), row.get("quoteCcy")
-                    )
+                    item = self._make(row.get("instId"), row.get("baseCcy"), row.get("quoteCcy"))
             elif exchange == "bitget":
                 if str(row.get("status", "")).lower() in ("online", "listed", "normal"):
-                    item = self._make(
-                        row.get("symbol"), row.get("baseCoin"), row.get("quoteCoin")
-                    )
+                    item = self._make(row.get("symbol"), row.get("baseCoin"), row.get("quoteCoin"))
             elif exchange == "bybit":
                 if row.get("status") == "Trading":
-                    item = self._make(
-                        row.get("symbol"), row.get("baseCoin"), row.get("quoteCoin")
-                    )
+                    item = self._make(row.get("symbol"), row.get("baseCoin"), row.get("quoteCoin"))
             elif exchange == "mexc":
                 if row.get("status") in (1, "1", "TRADING"):
                     item = self._make(
@@ -179,9 +170,7 @@ class MarketListingScanner:
                     parts = str(row.get("wsname", "")).split("/")
                     if len(parts) == 2:
                         base = "BTC" if parts[0] == "XBT" else parts[0]
-                        item = self._make(
-                            row.get("altname") or row.get("wsname"), base, parts[1]
-                        )
+                        item = self._make(row.get("altname") or row.get("wsname"), base, parts[1])
             elif exchange == "bingx":
                 if row.get("status") in (None, 1, "1", "TRADING"):
                     item = self._make(
@@ -216,15 +205,11 @@ class MarketListingScanner:
             if listings:
                 async with self._database_write_lock:
                     await self.database.save_market_listings(exchange, "spot", listings)
-                logger.info(
-                    "Refreshed %s spot catalogue: %d pairs", exchange, len(listings)
-                )
+                logger.info("Refreshed %s spot catalogue: %d pairs", exchange, len(listings))
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.warning(
-                "Could not refresh %s spot catalogue", exchange, exc_info=True
-            )
+            logger.warning("Could not refresh %s spot catalogue", exchange, exc_info=True)
 
     async def _scan_alpha(self):
         try:

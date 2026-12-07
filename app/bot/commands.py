@@ -4,12 +4,11 @@ import html
 import operator
 import re
 import time
-
-import httpx
 from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+import httpx
 from telegram import Update
 from telegram.constants import ChatType
 from telegram.ext import (
@@ -226,8 +225,7 @@ async def prep_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not context.args or context.args[0].lower() not in ("binance", "okx"):
         await update.effective_message.reply_text(
-            "Usage: /announcement binance [date or topic]\n"
-            "       /announcement okx [date or topic]"
+            "Usage: /announcement binance [date or topic]\n       /announcement okx [date or topic]"
         )
         return
 
@@ -265,9 +263,7 @@ async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYP
         title = html.escape(row["title"])
         url = html.escape(row["url"], quote=True)
         message = (
-            f"{title}\n\n"
-            f"🕒 {html.escape(row['published_at'])}\n"
-            f'<a href="{url}">🔗 Open link</a>'
+            f'{title}\n\n🕒 {html.escape(row["published_at"])}\n<a href="{url}">🔗 Open link</a>'
         )
         await update.effective_message.reply_text(
             message, parse_mode="HTML", disable_web_page_preview=True
@@ -276,9 +272,7 @@ async def announcement_command(update: Update, context: ContextTypes.DEFAULT_TYP
 
 async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if len(context.args) not in (2, 3):
-        await update.effective_message.reply_text(
-            "Usage: /alert SYMBOL TARGET_PRICE [above|below]"
-        )
+        await update.effective_message.reply_text("Usage: /alert SYMBOL TARGET_PRICE [above|below]")
         return
     try:
         symbol, target = context.args[0].upper(), float(context.args[1])
@@ -304,12 +298,11 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     direction = requested_direction or ("above" if target > snapshot.price else "below")
     already_hit = next(
         (
-            item for item in snapshots
+            item
+            for item in snapshots
             if item.price is not None
             and (
-                float(item.price) >= target
-                if direction == "above"
-                else float(item.price) <= target
+                float(item.price) >= target if direction == "above" else float(item.price) <= target
             )
         ),
         None,
@@ -327,9 +320,7 @@ async def alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     # Display alert numbers locally per chat, so after /delalerts the next
     # alert starts at #1 even though SQLite keeps its internal primary keys.
     display_number = len(await alert_service.active(chat_id=chat_id)) + 1
-    await alert_service.create(
-        chat_id, update.effective_user.id, symbol, target, direction
-    )
+    await alert_service.create(chat_id, update.effective_user.id, symbol, target, direction)
     await update.effective_message.reply_text(
         f"🔔 Alert #{display_number} set: {symbol} {direction} {target:g} USDT"
     )
@@ -347,8 +338,7 @@ async def alerts_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     for display_number, row in enumerate(rows, start=1):
         direction = "ABOVE" if row["direction"] == "above" else "BELOW"
         lines.append(
-            f"#{display_number}  {row['symbol']}  {direction} "
-            f"{float(row['target_price']):g} USDT"
+            f"#{display_number}  {row['symbol']}  {direction} {float(row['target_price']):g} USDT"
         )
     # Keep each Telegram message comfortably below Telegram's message limit.
     chunk = ""
@@ -369,14 +359,20 @@ async def delalerts_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return
     count = await AlertService(context.application.bot_data["database"]).delete_all(chat.id)
     if count:
-        await update.effective_message.reply_text(f"🗑️ Deleted {count} active price alert(s) in this chat.")
+        await update.effective_message.reply_text(
+            f"🗑️ Deleted {count} active price alert(s) in this chat."
+        )
     else:
-        await update.effective_message.reply_text("🔕 There are no active price alerts to delete in this chat.")
+        await update.effective_message.reply_text(
+            "🔕 There are no active price alerts to delete in this chat."
+        )
 
 
 async def delalert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if len(context.args) != 1 or not re.fullmatch(r"[A-Z0-9]{2,20}", context.args[0].upper()):
-        await update.effective_message.reply_text("Usage: /delalert SYMBOL  (example: /delalert BTC)")
+        await update.effective_message.reply_text(
+            "Usage: /delalert SYMBOL  (example: /delalert BTC)"
+        )
         return
     chat = update.effective_chat
     if chat is None:
@@ -585,7 +581,9 @@ async def test_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             asyncio.gather(*(check(client, name, url) for name, url in futures_checks)),
         )
 
-    def render_section(title: str, results: list[tuple[str, str, float, str]]) -> tuple[list[str], int, int, int]:
+    def render_section(
+        title: str, results: list[tuple[str, str, float, str]]
+    ) -> tuple[list[str], int, int, int]:
         lines = [title, ""]
         online = offline = slow = 0
         for name, state, elapsed, detail in results:

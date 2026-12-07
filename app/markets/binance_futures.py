@@ -47,8 +47,7 @@ class BinanceFuturesProvider:
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
         symbol, quote = split_pair(symbol)
         tasks = {
-            asyncio.create_task(self._lookup_host(base, symbol, quote)): base
-            for base in self.BASES
+            asyncio.create_task(self._lookup_host(base, symbol, quote)): base for base in self.BASES
         }
         errors = []
         try:

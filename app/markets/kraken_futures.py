@@ -11,8 +11,10 @@ class KrakenFuturesProvider:
 
     async def lookup(self, symbol: str) -> MarketSnapshot | None:
         symbol, quote = split_pair(symbol)
-        if quote != "USD":
+        if quote not in {"USD", "USDT"}:
             return None
+        # Kraken perpetual futures use USD, including the bot's default USDT pair.
+        quote = "USD"
         base = "XBT" if symbol == "BTC" else symbol
         contract = f"PF_{base}{quote}"
         payload = await self.http.get_json(self.BASE)

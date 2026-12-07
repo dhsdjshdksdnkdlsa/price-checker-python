@@ -68,9 +68,7 @@ async def test_announcement_archive_expires_after_363_days(tmp_path: Path) -> No
         "2025-01-01 10:00",
     )
     async with await database.connect() as db:
-        await db.execute(
-            "UPDATE announcement_archive SET archived_at=datetime('now','-364 days')"
-        )
+        await db.execute("UPDATE announcement_archive SET archived_at=datetime('now','-364 days')")
         await db.commit()
 
     rows = await database.search_announcements("binance")

@@ -18,13 +18,16 @@ async def test_alerts_command_lists_all_active_alerts_in_chat(tmp_path) -> None:
     await database.initialize()
     async with await database.connect() as db:
         await db.execute(
-            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) VALUES(123,1,'BTC',100000,'above')"
+            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) "
+            "VALUES(123,1,'BTC',100000,'above')"
         )
         await db.execute(
-            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) VALUES(123,2,'ETH',4000,'below')"
+            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) "
+            "VALUES(123,2,'ETH',4000,'below')"
         )
         await db.execute(
-            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) VALUES(999,3,'SOL',200,'above')"
+            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) "
+            "VALUES(999,3,'SOL',200,'above')"
         )
         await db.commit()
     message = FakeMessage()
@@ -44,10 +47,12 @@ async def test_delalert_command_deletes_named_coin_in_chat(tmp_path) -> None:
     await database.initialize()
     async with await database.connect() as db:
         await db.execute(
-            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) VALUES(123,1,'BTC',100000,'above')"
+            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) "
+            "VALUES(123,1,'BTC',100000,'above')"
         )
         await db.execute(
-            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) VALUES(999,2,'BTC',90000,'below')"
+            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) "
+            "VALUES(999,2,'BTC',90000,'below')"
         )
         await db.commit()
     message = FakeMessage()
@@ -71,10 +76,12 @@ async def test_delalerts_command_deletes_all_in_chat(tmp_path) -> None:
     await database.initialize()
     async with await database.connect() as db:
         await db.execute(
-            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) VALUES(123,1,'BTC',100000,'above')"
+            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) "
+            "VALUES(123,1,'BTC',100000,'above')"
         )
         await db.execute(
-            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) VALUES(999,2,'ETH',4000,'below')"
+            "INSERT INTO price_alerts(chat_id,user_id,symbol,target_price,direction) "
+            "VALUES(999,2,'ETH',4000,'below')"
         )
         await db.commit()
     message = FakeMessage()

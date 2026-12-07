@@ -200,8 +200,7 @@ async def test_configured_market_priority_and_alpha_separation() -> None:
         ]
         assert service.alpha_provider.__class__.__name__ == "BinanceAlphaProvider"
         assert all(
-            provider.__class__.__name__ != "BinanceAlphaProvider"
-            for provider in service.providers
+            provider.__class__.__name__ != "BinanceAlphaProvider" for provider in service.providers
         )
         assert [provider.__class__.__name__ for provider in service.futures_providers] == [
             "BinanceFuturesProvider",
