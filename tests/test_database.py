@@ -75,3 +75,37 @@ async def test_announcement_archive_expires_after_363_days(tmp_path: Path) -> No
 
     rows = await database.search_announcements("binance")
     assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_database_uses_wal_and_busy_timeout(tmp_path: Path) -> None:
+    database = Database(str(tmp_path / "wal.sqlite3"))
+    await database.initialize()
+
+    async with await database.connect() as db:
+        journal = await (await db.execute("PRAGMA journal_mode")).fetchone()
+        timeout = await (await db.execute("PRAGMA busy_timeout")).fetchone()
+
+    assert str(journal[0]).lower() == "wal"
+    assert int(timeout[0]) >= 30_000
+
+
+@pytest.mark.asyncio
+async def test_concurrent_database_writes_wait_instead_of_locking(tmp_path: Path) -> None:
+    import asyncio
+
+    database = Database(str(tmp_path / "concurrent.sqlite3"))
+    await database.initialize()
+
+    async def save(index: int) -> None:
+        await database.save_announcement(
+            "test",
+            f"article-{index}",
+            f"Announcement {index}",
+            f"https://example.com/{index}",
+            "2026-12-07 10:00",
+        )
+
+    await asyncio.gather(*(save(index) for index in range(40)))
+    rows = await database.search_announcements("test", limit=50)
+    assert len(rows) == 40
