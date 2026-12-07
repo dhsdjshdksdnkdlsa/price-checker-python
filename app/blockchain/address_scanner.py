@@ -47,7 +47,9 @@ class BscAddressScanner:
             if (bscscan_key or bsctrace_api_key)
             else None
         )
-        self.interval_seconds = max(15, interval_seconds)
+        self.interval_seconds = (
+            max(30, interval_seconds) if bsctrace_api_key else max(15, interval_seconds)
+        )
         self.bot = bot
         self.market_service = market_service
         self.alpha_airdrop_lifecycle = alpha_airdrop_lifecycle
@@ -185,10 +187,13 @@ class BscAddressScanner:
             logger.info("Established BSC baseline for %s at block %d", name, latest)
             return
 
-        normal, token = await asyncio.gather(
-            self.explorer.normal_transactions(address, cursor),
-            self.explorer.token_transfers(address, cursor),
-        )
+        if self.explorer.bsctrace_api_key:
+            normal, token = await self.explorer.address_transfers(address, cursor)
+        else:
+            normal, token = await asyncio.gather(
+                self.explorer.normal_transactions(address, cursor),
+                self.explorer.token_transfers(address, cursor),
+            )
         await self._store(name, address, "native_tx", normal)
         await self._store(name, address, "token_transfer", token)
         blocks = []
@@ -202,7 +207,13 @@ class BscAddressScanner:
             await self.database.set_scanner_cursor(name, latest_seen + 1, True)
 
     async def _scan_all(self) -> None:
+        scanned_addresses = set()
         for name, address in WATCHED_ADDRESSES.items():
+            normalized_address = address.lower()
+            if normalized_address in scanned_addresses:
+                logger.debug("Skipping duplicate BSC watch address alias: %s", name)
+                continue
+            scanned_addresses.add(normalized_address)
             try:
                 await self._scan_address(name, address)
             except asyncio.CancelledError:
