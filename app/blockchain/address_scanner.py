@@ -218,6 +218,12 @@ class BscAddressScanner:
             )
             await asyncio.Future()
             return
+        if self.explorer.bsctrace_api_key:
+            logger.info(
+                "Using NodeReal BSCTrace for BSC address history "
+                "(initial lookback: %d blocks)",
+                self.explorer.history_lookback_blocks,
+            )
         websocket_task = None
         if self.ws_url:
             websocket_task = asyncio.create_task(
