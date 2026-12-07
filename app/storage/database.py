@@ -119,18 +119,31 @@ class _ConnectionContext:
 
 
 class Database:
+    SQLITE_TIMEOUT_SECONDS = 30
+    SQLITE_BUSY_TIMEOUT_MS = 30_000
+
     def __init__(self, path: str) -> None:
         self.path = Path(path)
 
     async def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        async with aiosqlite.connect(self.path) as db:
+        async with aiosqlite.connect(
+            self.path, timeout=self.SQLITE_TIMEOUT_SECONDS
+        ) as db:
+            # WAL allows readers to continue while background scanners write.
+            # busy_timeout makes concurrent writers wait instead of failing immediately.
+            await db.execute("PRAGMA journal_mode=WAL")
+            await db.execute("PRAGMA synchronous=NORMAL")
+            await db.execute(f"PRAGMA busy_timeout={self.SQLITE_BUSY_TIMEOUT_MS}")
             await db.executescript(SCHEMA)
             await db.execute("INSERT OR IGNORE INTO schema_version(version) VALUES (1)")
             await db.commit()
 
     async def connect(self) -> _ConnectionContext:
-        connection = await aiosqlite.connect(self.path)
+        connection = await aiosqlite.connect(
+            self.path, timeout=self.SQLITE_TIMEOUT_SECONDS
+        )
+        await connection.execute(f"PRAGMA busy_timeout={self.SQLITE_BUSY_TIMEOUT_MS}")
         connection.row_factory = aiosqlite.Row
         return _ConnectionContext(connection)
 
