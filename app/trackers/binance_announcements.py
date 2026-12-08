@@ -1,7 +1,7 @@
 import asyncio
 import html
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.services.http import HttpClient
@@ -98,6 +98,16 @@ class BinanceAnnouncementScanner:
         )
         return Announcement("Binance", title, url, published_text, campaign)
 
+    @staticmethod
+    def _is_recent(item: Announcement, *, hours: int = 24) -> bool:
+        """Allow recent posts through a cold-start baseline after a restart."""
+        try:
+            published = datetime.strptime(item.published_at, "%Y-%m-%d %H:%M").replace(tzinfo=PKT)
+        except ValueError:
+            return True
+        age = datetime.now(PKT) - published
+        return timedelta(minutes=-5) <= age <= timedelta(hours=hours)
+
     async def _process_alpha_airdrop_articles(
         self, rows_with_catalog: list[tuple[dict, int]]
     ) -> None:
@@ -130,7 +140,7 @@ class BinanceAnnouncementScanner:
                     code,
                     item,
                     campaign_status(item),
-                    notify=catalog_id in self._catalog_baseline_done,
+                    notify=(catalog_id in self._catalog_baseline_done or self._is_recent(article)),
                 )
             except Exception:
                 logger.exception("Could not parse Binance Alpha airdrop article %s", code)
@@ -179,7 +189,10 @@ class BinanceAnnouncementScanner:
                 if status == "pending":
                     continue
                 await self.booster_lifecycle.ingest(
-                    code, campaign, status, notify=_catalog_id in self._catalog_baseline_done
+                    code,
+                    campaign,
+                    status,
+                    notify=(_catalog_id in self._catalog_baseline_done or self._is_recent(article)),
                 )
             except Exception:
                 logger.exception("Could not parse Binance Booster article %s", code)
@@ -217,18 +230,46 @@ class BinanceAnnouncementScanner:
         await self._process_booster_articles(rows_with_catalog)
 
         subscribers = set(await self.database.get_subscribers())
+        if not subscribers:
+            logger.warning("Binance announcements fetched but there are no active subscribers")
+        else:
+            logger.info(
+                "Binance announcement scan: %d subscribers; %s",
+                len(subscribers),
+                ", ".join(
+                    f"catalog {cid}: {len(rows)} articles" for cid, rows in rows_by_catalog.items()
+                )
+                or "no catalog rows",
+            )
+
         for catalog_id, rows in rows_by_catalog.items():
-            if catalog_id not in self._catalog_baseline_done:
-                self._catalog_baseline_done.add(catalog_id)
+            first_catalog_scan = catalog_id not in self._catalog_baseline_done
+            self._catalog_baseline_done.add(catalog_id)
             for chat_id in subscribers:
                 chat_baselines = self._chat_catalog_baselines.setdefault(chat_id, set())
                 if catalog_id not in chat_baselines:
+                    baseline_count = 0
+                    recent_count = 0
                     for row in rows:
                         item = self._article(row, catalog_id)
                         if item:
                             code = str(row.get("code") or row.get("id"))
-                            await self._mark_seen(f"binance:{chat_id}:{code}", False)
+                            if self._is_recent(item):
+                                recent_count += 1
+                            else:
+                                await self._mark_seen(f"binance:{chat_id}:{code}", False)
+                                baseline_count += 1
                     chat_baselines.add(catalog_id)
+                    logger.info(
+                        "Binance catalog %s baseline for chat %s: "
+                        "%d older skipped, %d recent eligible",
+                        catalog_id,
+                        chat_id,
+                        baseline_count,
+                        recent_count,
+                    )
+            if first_catalog_scan and not rows:
+                logger.warning("Binance catalog %s returned zero articles", catalog_id)
 
         for catalog_id, rows in rows_by_catalog.items():
             for row in rows:
@@ -256,9 +297,20 @@ class BinanceAnnouncementScanner:
                             disable_web_page_preview=True,
                         )
                     except Exception:
-                        logger.exception("Binance announcement send failed for chat %s", chat_id)
+                        logger.exception(
+                            "Binance announcement send failed: catalog=%s article=%s chat=%s",
+                            catalog_id,
+                            code,
+                            chat_id,
+                        )
                         continue
                     await self._mark_seen(key, True)
+                    logger.info(
+                        "Sent Binance announcement: catalog=%s article=%s chat=%s",
+                        catalog_id,
+                        code,
+                        chat_id,
+                    )
 
     async def run(self) -> None:
         try:

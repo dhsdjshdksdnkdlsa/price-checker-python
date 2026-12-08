@@ -1,7 +1,7 @@
 import asyncio
 import html
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.services.http import HttpClient
@@ -62,6 +62,15 @@ class OKXAnnouncementScanner:
         )
         return Announcement("OKX", title, url, published_text, campaign)
 
+    @staticmethod
+    def _is_recent(item: Announcement, *, hours: int = 24) -> bool:
+        try:
+            published = datetime.strptime(item.published_at, "%Y-%m-%d %H:%M").replace(tzinfo=PKT)
+        except ValueError:
+            return True
+        age = datetime.now(PKT) - published
+        return timedelta(minutes=-5) <= age <= timedelta(hours=hours)
+
     async def _seen(self, key: str) -> bool:
         async with await self.database.connect() as db:
             cursor = await db.execute("SELECT 1 FROM notification_dedup WHERE dedup_key=?", (key,))
@@ -88,10 +97,13 @@ class OKXAnnouncementScanner:
                 item = self._article(row)
                 if item:
                     article_id = str(row.get("url") or row.get("pTime"))
-                    for chat_id in target_chats:
-                        await self._mark_seen(f"okx:{chat_id}:{article_id}", False)
+                    if not self._is_recent(item):
+                        for chat_id in target_chats:
+                            await self._mark_seen(f"okx:{chat_id}:{article_id}", False)
             self._baseline_done = True
-            logger.info("OKX announcement baseline updated for %d new chats", len(target_chats))
+            logger.info(
+                "OKX baseline updated: %d chats; recent articles remain eligible", len(target_chats)
+            )
 
         self._known_subscribers = subscribers
         for row in rows:
@@ -122,6 +134,7 @@ class OKXAnnouncementScanner:
                     logger.exception("OKX announcement send failed for chat %s", chat_id)
                     continue
                 await self._mark_seen(key, True)
+                logger.info("Sent OKX announcement: article=%s chat=%s", article_id, chat_id)
 
     async def run(self) -> None:
         try:
